@@ -16,7 +16,7 @@ const eur=n=>new Intl.NumberFormat('bg-BG',{style:'currency',currency:'EUR'}).fo
 const kmf=n=>new Intl.NumberFormat('bg-BG').format(Math.round(n))+' км';
 const C2L={А:'A',В:'B',Е:'E',К:'K',М:'M',Н:'H',О:'O',Р:'P',С:'C',Т:'T',У:'Y',Х:'X'};
 const normPlate=s=>String(s||'').toUpperCase().replace(/[\s-]/g,'').replace(/[А-Я]/g,c=>C2L[c]||c);
-const plateOk=p=>/^[ABEKMHOPCTYX]{1,2}\d{4}[ABEKMHOPCTYX]{2}$/.test(p);
+const plateOk=p=>/^[ABEKMHOPCTYX]{1,2}[0-9ABEKMHOPCTYX]{6}$/.test(p);
 
 /* ---- съхранение: IndexedDB на устройството ---- */
 const blank=()=>({v:1,cars:[],entries:[],requests:[],shops:[],plates:[],appts:[],checks:[],settings:{city:'Пловдив'}});
@@ -62,7 +62,7 @@ function dues(c){const o=[];
     const t=[];if(nextKm)t.push(left>=0?'след '+kmf(left):'просрочено с '+kmf(-left));if(date)t.push(dayTxt(n));
     o.push({k:'oil',car:c,name:'Смяна на масло',date,n:Math.min(n,byKm),txt:t.join(' / '),nextKm,lvl})}
   return o.sort((a,b)=>a.n-b.n)}
-const dayTxt=n=>n<0?`изтекло преди ${-n} ${n===-1?'ден':'дни'}`:n===0?'изтича днес':n===1?'изтича утре':`след ${n} дни`;
+const dayTxt=n=>n<0?`изтече преди ${-n} ${n===-1?'ден':'дни'}`:n===0?'изтича днес':n===1?'изтича утре':`след ${n} дни`;
 const allDues=()=>S.cars.flatMap(dues).sort((a,b)=>a.n-b.n);
 
 /* ---- разходи ---- */

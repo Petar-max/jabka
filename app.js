@@ -53,21 +53,14 @@ const tag = d => `<span class="tag ${d.lvl}">${esc(d.txt)}</span>`;
 const V = {};
 V.garage = () => {
   if (!S.cars.length) return `<h1>Всичко за колата на едно място</h1><p>Сроковете, сервизната история и фактурите стоят тук. Данните се пазят на това устройство.</p><div class="acts">${btn('carEdit', 'Добави кола', '', '')}${btn('demo', 'Разгледай с примерна кола')}</div>`;
-  const D = allDues(), urgent = D.filter(d => d.lvl !== 'green');
-  return `<h1>${urgent.length ? 'Наближава' : 'Следващи срокове'}</h1>
-  ${(urgent.length ? urgent : D).slice(0, 6).map(d => `<a class="row" href="#/car/${d.car.id}"><div><b>${esc(d.name)}</b><span class="mut">${esc(carName(d.car))}${d.date ? ', ' + fd(d.date) : ''}</span></div>${tag(d)}</a>`).join('') || '<p>Още няма въведени срокове. Отвори кола и добави първия.</p>'}
-  <div class="acts">${D.some(d => d.date) ? btn('ics', 'Добави в календара') : ''}${'Notification' in window && Notification.permission === 'default' ? btn('notif', 'Включи известия') : ''}</div>
-  <h2>Моите коли</h2><div class="grid">${S.cars.map(c => { const d = dues(c)[0]; return `<a class="card pic" href="#/car/${c.id}">${c.photo ? `<img class="cover" alt="" data-ph="${esc(c.photo)}">` : ''}<div><h2 style="margin:0 0 8px">${esc(carName(c))}</h2>${plateH(c.plate)}<p class="mut" style="margin:8px 0">${c.km ? kmf(c.km) : 'няма километраж'}</p>${d ? `${esc(d.name)} ${tag(d)}` : ''}</div></a>`; }).join('')}</div>
-  <div class="acts">${btn('carEdit', 'Добави кола', '', '')}</div>`;
+  return homeH();
 };
-const SHADES = ['#0b4ea2', '#c77700', '#1b6b43', '#7a3e9d', '#b3261e', '#00788a', '#5b676d', '#8a6d3b'];
+const SHADES = ['#8fc7e0', '#ffc24b', '#7fd8a6', '#c9a0e8', '#ff9a8f', '#62c9c4', '#a7b0b6', '#d8b98a'];
 V.car = id => {
   const c = car(id); if (!c) return V.none();
   const D = dues(c), E = S.entries.filter(e => e.carId === id).sort((a, b) => a.date < b.date ? 1 : -1), k = costs(c), keys = Object.keys(k.cat);
-  return `${c.photo ? `<img class="cover" style="height:200px;border-radius:10px;margin-bottom:14px" alt="" data-ph="${esc(c.photo)}">` : ''}
-  <h1>${esc(carName(c))}</h1>${plateH(c.plate)}<p class="mut" style="margin-top:8px">${esc([c.make, c.model, c.year, c.fuel].filter(Boolean).join(', '))}${c.vin ? `<br>VIN ${esc(c.vin)}` : ''}</p>
-  <div class="row"><div><b>${c.km ? kmf(c.km) : 'Въведи километража'}</b><span class="mut">${c.kmDate ? 'към ' + fd(c.kmDate) : 'нужен е за смяната на масло'}</span></div>${btn('km', 'Обнови', id)}</div>
-  <div class="acts">${btn('entry', 'Добави запис', id, '')}${btn('due', 'Срокове и масло', id)}${btn('passport', 'Паспорт за продажба', id)}${btn('carEdit', 'Редактирай', id)}</div>
+  return `${stage(c)}<p class="mut" style="margin-top:8px">${esc([c.make, c.model, c.year, c.fuel].filter(Boolean).join(', '))}${c.vin ? `<br>VIN ${esc(c.vin)}` : ''}</p>
+  ${oilCard(c)}${tiles(c)}<div class="acts">${btn('due', 'Срокове и масло', id)}${btn('passport', 'Паспорт за продажба', id)}${btn('carEdit', 'Редактирай', id)}</div>
   <h2>Срокове</h2>${D.map(d => `<div class="row"><div><b>${esc(d.name)}</b><span class="mut">${d.date ? fd(d.date) : ''}${d.nextKm ? (d.date ? ' или ' : '') + 'при ' + kmf(d.nextKm) : ''}</span></div>${tag(d)}${LINKS[d.k] ? ext(LINKS[d.k]) : ''}</div>`).join('') || '<p>Добави винетка, застраховка, преглед и масло, за да получаваш напомняния.</p>'}
   <h2>Колко ми струва</h2>${k.month ? `<div class="card"><div class="tot">${eur(k.month)}</div><p>средно на месец${k.perKm ? `, <b>${eur(k.perKm)} на километър</b> при ${kmf(k.kmMonth)} месечно` : ''}</p><div class="bar" aria-hidden="true">${keys.map(t => `<i style="flex:${k.cat[t]};background:${SHADES[Object.keys(TYPES).indexOf(t)]}"></i>`).join('')}</div>${keys.map(t => `<div style="display:flex;justify-content:space-between"><span><i style="display:inline-block;width:12px;height:12px;margin-right:8px;background:${SHADES[Object.keys(TYPES).indexOf(t)]}"></i>${TYPES[t]}</span><b>${eur(k.cat[t])}</b></div>`).join('')}<p class="mut" style="margin-top:10px">Последните 12 месеца. Застраховки, данък и винетка се разпределят по срока им.${k.perKm ? '' : ' За цена на километър са нужни два километража с поне 14 дни разлика.'}</p></div>` : '<p>Добави гориво, ремонт или застраховка и ще видиш разхода на месец и на километър.</p>'}
   <h2>Сервизна история</h2>${E.map(e => `<div class="row"><div><b>${esc(e.title || TYPES[e.type])}</b><span class="mut">${esc([fd(e.date), e.km ? kmf(e.km) : '', e.place].filter(Boolean).join(', '))}${e.note ? '<br>' + esc(e.note) : ''}</span>${thumbs(e.photos)}</div><b>${e.cost ? eur(e.cost) : ''}</b>${btn('entry', 'Отвори', id, 'sec', e.id)}</div>`).join('') || '<p>Още няма записи. Снимай последната фактура и започни от нея.</p>'}
@@ -162,7 +155,7 @@ A.close = closeD;
 A.photo = async id => { const d = await get(id); if (photoOk(d)) show(`<img class="full" alt="Снимка" src="${d}"><div class="acts">${btn('close', 'Затвори')}</div>`); };
 A.carEdit = id => {
   const c = car(id) || {};
-  form(id ? 'Редакция' : 'Нова кола', [['name', 'Име, например „Ескалейд“'], ['plate', 'Регистрационен номер', 'text', { half: 1 }], ['km', 'Километраж', 'num', { half: 1 }], ['make', 'Марка', 'text', { half: 1 }], ['model', 'Модел', 'text', { half: 1 }], ['year', 'Година', 'num', { half: 1 }], ['fuel', 'Гориво', 'select', { half: 1, opts: { '': 'Избери', Бензин: 'Бензин', Дизел: 'Дизел', 'Бензин/газ': 'Бензин/газ', Хибрид: 'Хибрид', Електричество: 'Електричество' } }], ['vin', 'VIN'], ['photo', 'Снимка на колата', 'photos', { one: 1 }]], c, async o => {
+  form(id ? 'Редакция' : 'Нова кола', [['name', 'Име, например „Ескалейд“'], ['plate', 'Регистрационен номер', 'text', { half: 1 }], ['km', 'Километраж', 'num', { half: 1 }], ['make', 'Марка', 'text', { half: 1 }], ['model', 'Модел', 'text', { half: 1 }], ['year', 'Година', 'num', { half: 1 }], ['fuel', 'Гориво', 'select', { half: 1, opts: { '': 'Избери', Бензин: 'Бензин', Дизел: 'Дизел', 'Бензин/газ': 'Бензин/газ', Хибрид: 'Хибрид', Електричество: 'Електричество' } }], ['body', 'Каросерия', 'select', { half: 1, opts: BODYN }], ['color', 'Цвят', 'select', { half: 1, opts: COL }], ['vin', 'VIN'], ['photo', 'Снимка на колата', 'photos', { one: 1 }]], c, async o => {
     if (!o.name && !o.make && !o.plate) { toast('Въведи име, марка или номер.'); return false; }
     const ph = o.photo[0] ? await addPhoto(o.photo[0]) : c.photo || '';
     if (o.photo[0] && c.photo) await rm(c.photo);
@@ -218,8 +211,8 @@ const nearCity = P => Object.entries(CITY).sort((x, y) => dist(x[1], P) - dist(y
 A.savePlace = id => { const x = cache[mapKind + pos()]?.find(y => y.id === id); if (x) A.shop('', '', { name: x.name, phone: x.phone, city: nearCity([x.la, x.lo]) }); };
 A.shop = (id, _, pre) => { const s = S.shops.find(x => x.id === id); form('Сервиз', [['name', 'Име', 'text', { req: 1 }], ['phone', 'Телефон', 'tel'], ['city', 'Град', 'select', { opts: Object.fromEntries(Object.keys(CITY).map(c => [c, c])) }]], s || pre || { city: S.settings.city }, async o => { if (s) Object.assign(s, o); else S.shops.push({ ...o, id: uid() }); await save(); toast('Сервизът е запазен'); }, s ? btn('shopDel', 'Изтрий', id, 'del') : ''); };
 A.shopDel = async id => { S.shops = S.shops.filter(s => s.id !== id); await save(); closeD(); render(); };
-A.req = () => {
-  form('Ново запитване', [['photos', 'Снимка на проблема', 'photos'], ['kind', 'Какво ти трябва', 'select', { opts: { 'Ремонт на гума': 'Ремонт на гума', 'Смяна на гуми': 'Смяна на гуми', 'Светеща лампа': 'Светеща лампа', 'Повреда / ремонт': 'Повреда / ремонт', 'Смяна на масло': 'Смяна на масло', 'Преглед преди покупка': 'Преглед преди покупка' } }], ['carId', 'Кола', 'select', { half: 1, opts: { ...Object.fromEntries(S.cars.map(c => [c.id, carName(c)])), '': 'Друга кола' } }], ['city', 'Град', 'select', { half: 1, opts: Object.fromEntries(Object.keys(CITY).map(c => [c, c])) }], ['note', 'Опиши накратко (за гума: размер и къде е спукана)', 'area']], { carId: S.cars[0]?.id || '', city: S.settings.city }, async o => {
+A.req = cid => {
+  form('Ново запитване', [['photos', 'Снимка на проблема', 'photos'], ['kind', 'Какво ти трябва', 'select', { opts: { 'Ремонт на гума': 'Ремонт на гума', 'Смяна на гуми': 'Смяна на гуми', 'Светеща лампа': 'Светеща лампа', 'Повреда / ремонт': 'Повреда / ремонт', 'Смяна на масло': 'Смяна на масло', 'Преглед преди покупка': 'Преглед преди покупка' } }], ['carId', 'Кола', 'select', { half: 1, opts: { ...Object.fromEntries(S.cars.map(c => [c.id, carName(c)])), '': 'Друга кола' } }], ['city', 'Град', 'select', { half: 1, opts: Object.fromEntries(Object.keys(CITY).map(c => [c, c])) }], ['note', 'Опиши накратко (за гума: размер и къде е спукана)', 'area']], { carId: cid || S.cars[0]?.id || '', city: S.settings.city }, async o => {
     const r = { id: uid(), title: o.kind, carId: o.carId, city: o.city, note: o.note, photos: await addPhotos(o.photos), offers: [], sent: [], date: today() }; S.requests.push(r); await save(); location.hash = '#/req/' + r.id;
   });
 };
@@ -254,7 +247,7 @@ A.ans = async (id, v) => { const x = ck(id), [k, a] = v.split(':'); x.ans ||= {}
 A.checkDel = id => confirmD('Да изтрия ли проверката?', 'Изтрий', async () => { S.checks = S.checks.filter(x => x.id !== id); await save(); location.hash = '#/buy'; });
 A.checkBuy = async id => { const x = ck(id), c = { id: uid(), name: '', plate: '', make: x.make || '', model: x.model || '', year: x.year || 0, km: x.km || 0, kmDate: x.km ? today() : '', vin: x.vin, fuel: '', due: {}, oil: { everyKm: 10000, everyMonths: 12 } }; if (!c.make && !c.model) return toast('Първо въведи марка и модел.'); if (c.vin && S.cars.some(y => y.vin === c.vin)) return toast('Тази кола вече е в гаража.'); S.cars.push(c); await save(); location.hash = '#/car/' + c.id; };
 A.bookCheck = id => { const x = ck(id); A.appt('', '', { what: 'Преглед преди покупка: ' + [x.make, x.model].filter(Boolean).join(' ') }); };
-A.plate = id => { const x = S.plates.find(p => p.id === id); form('Желан номер', [['text', 'Номер, например PB1234AB', 'text', { req: 1 }], ['status', 'Състояние', 'select', { opts: { 'за проверка': 'За проверка', 'свободен при проверка': 'Свободен при проверка', 'зает': 'Зает', 'заявен в КАТ': 'Заявен в КАТ', 'мой': 'Мой' } }], ['note', 'Бележка']], x || {}, async o => { const t = normPlate(o.text); if (!plateOk(t)) { toast('Форматът е област, 4 цифри и 2 букви, например PB1234AB.'); return false; } if (x) Object.assign(x, o, { text: t }); else S.plates.push({ ...o, text: t, id: uid() }); await save(); }, x ? `<button type="button" class="del" data-act="plateDel" data-id="${esc(id)}">Изтрий</button>` : ''); };
+A.plate = id => { const x = S.plates.find(p => p.id === id); form('Желан номер', [['text', 'Номер, например PB1234AB', 'text', { req: 1 }], ['status', 'Състояние', 'select', { opts: { 'за проверка': 'За проверка', 'свободен при проверка': 'Свободен при проверка', 'зает': 'Зает', 'заявен в КАТ': 'Заявен в КАТ', 'мой': 'Мой' } }], ['note', 'Бележка']], x || {}, async o => { const t = normPlate(o.text); if (!plateOk(t)) { toast('Въведи област, 4 цифри и 2 букви (PB1234AB) или област и 6 знака по избор.'); return false; } if (x) Object.assign(x, o, { text: t }); else S.plates.push({ ...o, text: t, id: uid() }); await save(); }, x ? `<button type="button" class="del" data-act="plateDel" data-id="${esc(id)}">Изтрий</button>` : ''); };
 A.plateDel = async id => { S.plates = S.plates.filter(p => p.id !== id); await save(); closeD(); render(); };
 A.plateCopy = id => copy(S.plates.find(p => p.id === id).text);
 A.appt = (id, _, pre) => { const a = S.appts.find(x => x.id === id); form('Час', [['what', 'За какво', 'text', { req: 1 }], ['date', 'Дата', 'date', { req: 1, half: 1 }], ['time', 'Час', 'time', { half: 1 }], ['place', 'Място']], a || pre || { what: 'КАТ, регистрация' }, async o => { if (a) Object.assign(a, o); else S.appts.push({ ...o, id: uid() }); await save(); toast('Запазено тук. Часът трябва да е потвърден и от самата служба или сервиз.'); }, a ? `<button type="button" class="del" data-act="apptDel" data-id="${esc(id)}">Изтрий</button>` : ''); };
@@ -278,21 +271,21 @@ async function restore(file) {
   confirmD(`Копието има ${j.state.cars.length} коли. То ще замени всичко, което е сега на устройството.`, 'Замени', async () => { const old = photoIds(S); for (const [k, d] of Object.entries(j.photos || {})) if (/^ph:[\w-]{1,60}$/.test(k) && photoOk(d)) await put(k, d); S = Object.assign(blank(), j.state); await save(); for (const k of old) if (!photoIds(S).includes(k)) await rm(k); toast('Възстановено'); });
 }
 A.demo = async () => {
-  const c = { id: uid(), name: 'Ескалейд (пример)', plate: 'PB1234AB', make: 'Cadillac', model: 'Escalade', year: 2015, fuel: 'Бензин/газ', km: 148200, kmDate: today(), vin: '', due: { vignette: addDays(today(), 5), go: addDays(today(), 24), inspection: addDays(today(), 96), tax: addDays(today(), 190) }, oil: { date: addMonths(today(), -7), km: 139500, everyKm: 10000, everyMonths: 12 } };
+  const c = { id: uid(), name: 'Ескалейд (пример)', plate: 'PB1234AB', make: 'Cadillac', model: 'Escalade', year: 2015, fuel: 'Бензин/газ', body: 'suv', color: '#14181b', km: 148200, kmDate: today(), vin: '', due: { vignette: addDays(today(), 5), go: addDays(today(), 24), inspection: addDays(today(), 96), tax: addDays(today(), 190) }, oil: { date: addMonths(today(), -7), km: 139500, everyKm: 10000, everyMonths: 12 } };
   S.cars.push(c); const e = (m, km, type, title, cost, place = '') => S.entries.push({ id: uid(), carId: c.id, date: addMonths(today(), -m), km, type, title, cost, place, period: 12, photos: [] });
   e(7, 139500, 'oil', 'Масло и филтри', 165, 'Примерен сервиз'); e(5, 142000, 'tyres', 'Комплект летни гуми', 720); e(3, 144800, 'fuel', 'Гориво', 110); e(1, 147100, 'fuel', 'Гориво', 115); e(6, 0, 'insurance', 'Гражданска отговорност', 260); e(8, 0, 'vignette', 'Годишна винетка', 50);
   await save(); location.hash = '#/car/' + c.id;
 };
 
 /* ================= ПУСКАНЕ ================= */
-const NAV = [['', 'Гараж'], ['map', 'Карта'], ['offers', 'Оферти'], ['buy', 'Покупка'], ['more', 'КАТ']];
+const NAV = [['', 'Гараж', 'car'], ['map', 'Карта', 'map'], ['offers', 'Оферти', 'offers'], ['buy', 'Покупка', 'buy'], ['more', 'КАТ', 'more']];
 let seq = 0;
 async function render(keep) {
   const n = ++seq, [, v = '', a = '', b = ''] = location.hash.split('/');
   const cur = { car: '', req: 'offers', check: 'buy' }[v] ?? v;
-  $('#nav').innerHTML = NAV.map(([k, t]) => `<a href="#/${k}" ${k === cur ? 'aria-current="page"' : ''}>${t}</a>`).join('');
+  $('#nav').innerHTML = NAV.map(([k, t, i]) => `<a href="#/${k}" ${k === cur ? 'aria-current="page"' : ''}>${ic(i)}${t}</a>`).join('');
   const h = v === 'z' ? await openLink(a, b) : (Object.hasOwn(V, v || 'garage') ? V[v || 'garage'] : V.none)(a);
-  if (n !== seq) return; app.innerHTML = h; await fillPhotos(app); if (n === seq && !keep) fillPlaces();
+  if (n !== seq) return; app.innerHTML = h; wireHome(); await fillPhotos(app); if (n === seq && !keep) fillPlaces();
 }
 addEventListener('hashchange', () => { closeD(); render(); scrollTo(0, 0); app.focus({ preventScroll: true }); });
 document.addEventListener('click', async e => { const b = e.target.closest('[data-act]'); if (!b || !Object.hasOwn(A, b.dataset.act)) return; if (b.tagName === 'BUTTON' && b.closest('form')) e.preventDefault(); try { await A[b.dataset.act](b.dataset.id, b.dataset.x); } catch (x) { console.error(x); toast('Не стана: ' + (x.message || 'опитай пак')); } });
