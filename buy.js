@@ -69,7 +69,7 @@ function shopH(x) {
   const s = S.shops.find(q => q.id === x.shop), l = verdict(x).svc.length + verdict(x).bad.length;
   return `<div class="card"><b>Сервиз за прегледа</b><p class="mut" style="margin:4px 0 0">${s ? esc([s.name, s.phone].filter(Boolean).join(', ')) : 'Избери сервиз, който познава двигателя и кутията.'}</p><div class="acts" style="margin-bottom:0">${S.shops.length ? btn('ckShop', s ? 'Смени' : 'Избери', x.id) : ''}<a class="btn sec" href="#/map">Сервизи наблизо</a>${s && tel(s.phone) ? `<a class="btn sec" href="tel:${tel(s.phone)}">Обади се</a>` : ''}${btn('bookCheck', 'Запиши час', x.id)}${l ? btn('ckList', 'Прати списък на сервиза', x.id, '') : ''}</div></div>`;
 }
-const noteLine = (x, i) => { const n = x.notes?.[i.k] || {}; const own = [n.n, n.when ? 'кога: ' + n.when : ''].filter(Boolean).join(', '); return own ? `
+const noteLine = (x, i) => { const n = x.notes?.[i.k] || {}, own = [n.n, n.when ? 'кога: ' + n.when : ''].filter(Boolean).join(', '); return own ? `„${own}“ към точка „${i.t}“` : `Точка „${i.t}“`; };
 function reportH(x, v, c) {
   const open = [...c.open, ...v.unk.filter(i => i.w >= 4)], now = c.w.filter(i => x.notes[i.k].pr !== 'later'), later = c.w.filter(i => x.notes[i.k].pr === 'later');
   const r = (t, n) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:4px 0"><span>${esc(t)}</span><b style="white-space:nowrap">${eur(n)}</b></div>`;
