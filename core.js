@@ -1,4 +1,5 @@
 'use strict';
+const NATIVE=/JabkaAndroid/.test(navigator.userAgent);
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>crypto.randomUUID();
@@ -28,7 +29,7 @@ const get=k=>p(db.transaction('kv').objectStore('kv').get(k));
 const put=(k,v)=>new Promise((ok,no)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=ok;t.onerror=t.onabort=()=>no(t.error)});
 const rm=k=>p(db.transaction('kv','readwrite').objectStore('kv').delete(k));
 const load=async()=>{S=Object.assign(blank(),await get('state')||{})};
-const save=async()=>{await put('state',S);bc.postMessage(1)};
+const save=async()=>{await put('state',S);bc.postMessage(1);try{window.onSaved?.()}catch{}};
 const photoOk=d=>/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(d||'');
 async function shrink(file,max=1600){
   let im;try{im=await createImageBitmap(file)}catch{throw Error('Снимката не може да се прочете. Пробвай с JPG или PNG.')}
@@ -45,7 +46,7 @@ async function unpack(t){if(t.length>60000)throw Error('дълъг линк');co
   const r=new Blob([a]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();let n=0,parts=[];
   for(;;){const{done,value}=await r.read();if(done)break;n+=value.length;if(n>400000){r.cancel();throw Error('твърде голям')}parts.push(value)}
   return JSON.parse(await new Blob(parts).text())}
-const link=async(k,o)=>location.href.split('#')[0]+'#/z/'+k+'/'+await pack(o);
+const link=async(k,o)=>(NATIVE?'https://petar-max.github.io/jabka/':location.href.split('#')[0])+'#/z/'+k+'/'+await pack(o);
 const isLocal=()=>['localhost','127.0.0.1'].includes(location.hostname);
 
 /* ---- срокове ---- */

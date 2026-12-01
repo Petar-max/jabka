@@ -303,5 +303,5 @@ bc.onmessage = async () => { await load(); if (!dlg.open && !location.hash.start
 (async () => {
   if (document.readyState === 'loading') await new Promise(r => addEventListener('DOMContentLoaded', r, { once: true }));
   try { await openDb(); await load(); } catch { app.innerHTML = '<h1>Няма достъп до паметта</h1><p>Изключи частния режим на браузъра и отвори отново.</p>'; return; }
-  await render(); syncAll(); if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { }); notify();
+  await render(); syncAll(); window.onSaved?.(); if (!NATIVE && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { }); notify();
 })();

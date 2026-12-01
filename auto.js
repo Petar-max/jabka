@@ -54,7 +54,7 @@ A.carAdd = () => form('Добави кола', [['plate', 'Регистраци�
 }, '<p class="mut">Само номерът стига. Винетката се взема автоматично, като номерът се изпраща към BGToll. За прегледа и застраховката регистрите искат ти да потвърдиш код за сигурност.</p>');
 /* дата от текст или снимка на екрана от официалната справка */
 function readReg(k, text) {
-  const T = text.replace(/\s+/g, ' '), D = [...T.matchAll(/(\d{1,2})\s?[.\/-]\s?(\d{1,2})\s?[.\/-]\s?(20\d\d)/g)].map(m => ({ i: m.index, e: m.index + m[0].length, s: `${m[3]}-${pad(m[2])}-${pad(m[1])}` })).filter(x => iso(dt(x.s)) === x.s);
+  const T = text.replace(/\b(20\d\d)-(\d\d)-(\d\d)\b/g, '$3.$2.$1').replace(/\s+/g, ' '), D = [...T.matchAll(/(\d{1,2})\s?[.\/-]\s?(\d{1,2})\s?[.\/-]\s?(20\d\d)/g)].map(m => ({ i: m.index, e: m.index + m[0].length, s: `${m[3]}-${pad(m[2])}-${pad(m[1])}` })).filter(x => iso(dt(x.s)) === x.s);
   const near = D.filter(x => /(валид\S* до|изтек\S* на|крайна дата|до дата|край|до)\s*:?\s*$/i.test(T.slice(Math.max(0, x.i - 30), x.i)));
   const L = (near.length ? near : D).map(x => x.s).filter(s => s < addMonths(today(), 40)).sort();
   // без надпис „до“ не приемаме минала дата: тя може да е дата на справката
@@ -90,7 +90,7 @@ const standalone = () => matchMedia('(display-mode: standalone)').matches || nav
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; });
 addEventListener('appinstalled', () => { installEv = null; render(true); });
-const installH = () => standalone() ? '' : `<button class="row nav" style="width:100%;text-align:left;font-weight:600" data-act="install">${ic('plus')}<div>Инсталирай на телефона</div></button>`;
+const installH = () => NATIVE ? (natNotif() ? '' : `<button class="row nav" style="width:100%;text-align:left;font-weight:600" data-act="notif">${ic('warn')}<div>Включи напомнянията</div></button>`) : standalone() ? '' : `<button class="row nav" style="width:100%;text-align:left;font-weight:600" data-act="install">${ic('plus')}<div>Инсталирай на телефона</div></button>`;
 A.install = async () => {
   if (installEv) { const e = installEv; installEv = null; await e.prompt(); return; }
   show(`<h2 style="margin-top:0">Инсталирай Жабката</h2>${ios ? '<ol><li>Отвори страницата в Safari.</li><li>Натисни бутона „Споделяне“ (квадрат със стрелка).</li><li>Избери „Към начален екран“ и „Добавяне“.</li></ol><p>На iPhone инсталираното приложение има отделна памет от Safari. Инсталирай го, преди да добавяш коли, или прехвърли данните със „Запази копие“ от екрана КАТ.</p>' : '<ol><li>Отвори страницата в Chrome.</li><li>Натисни ⋮ горе вдясно.</li><li>Избери „Инсталиране“ или „Добавяне към началния екран“.</li></ol>'}<div class="acts">${btn('close', 'Разбрах', '', '')}</div>`);
