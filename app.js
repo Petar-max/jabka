@@ -170,11 +170,6 @@ A.carDel = id => confirmD(`Да изтрия ли ${carName(car(id))} заедн
   if (car(id).photo) await rm(car(id).photo);
   S.cars = S.cars.filter(c => c.id !== id); S.entries = S.entries.filter(e => e.carId !== id); await save(); location.hash = '#/';
 });
-A.km = id => { const c = car(id); form('Километраж', [['km', 'Колко показва таблото', 'num', { req: 1 }], ['photo', 'Снимка на таблото (по желание)', 'photos', { one: 1 }]], { km: c.km }, async o => {
-  if (o.km < (c.km || 0)) toast('Новият километраж е по-малък от предишния. Записан е, провери го.');
-  c.km = o.km; c.kmDate = today();
-  S.entries.push({ id: uid(), carId: id, date: today(), km: o.km, type: 'other', title: 'Отчетен километраж', cost: 0, photos: await addPhotos(o.photo) }); await save();
-}); };
 A.due = id => { const c = car(id), o = c.oil || {}; form('Срокове и масло', [...Object.entries(DUE).map(([k, n]) => [k, n + (k === 'tax' ? ' до' : ' важи до'), 'date', { half: 1 }]), ['oilDate', 'Последна смяна на масло', 'date', { half: 1, max: today() }], ['oilKm', 'Масло сменено при км', 'num', { half: 1 }], ['everyKm', 'Смяна на всеки (км)', 'num', { half: 1 }], ['everyMonths', 'или на всеки (месеца)', 'num', { half: 1 }]], { ...c.due, oilDate: o.date, oilKm: o.km, everyKm: o.everyKm || 10000, everyMonths: o.everyMonths || 12 }, async v => {
   c.due = Object.fromEntries(Object.keys(DUE).map(k => [k, v[k]])); c.oil = { date: v.oilDate, km: v.oilKm, everyKm: v.everyKm || 10000, everyMonths: Math.min(120, Math.max(1, Math.round(v.everyMonths || 12))) }; await save();
 }); };

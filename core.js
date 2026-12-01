@@ -99,12 +99,13 @@ function checkDigit(v){const m='0123456789X',val=c=>/\d/.test(c)?+c:{A:1,B:2,C:3
 function vinInfo(v){const na=/^[1-5]/.test(v);return{ok:/^[A-HJ-NPR-Z0-9]{17}$/.test(v),make:WMI[v.slice(0,3)]||'',country:(CTRY.find(x=>x[0].test(v))||[])[1]||'',na,digit:na&&v.length===17?checkDigit(v):null}}
 const fetchT=async(u,ms=20000)=>{const r=await fetch(u,{signal:AbortSignal.timeout(ms)});if(!r.ok)throw Error(r.status);return r.json()};
 let ocrW={};
-async function ocr(img,kind,say){
+async function ocr(img,kind,say,mode='11'){
   if(!window.Tesseract){say('Зареждам разчитането…');await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>no(Error('Няма връзка с интернет за разчитането.'));document.head.append(s)})}
-  const lang=kind==='vin'?'eng':'bul';
+  const lang=kind==='vin'||kind==='km'?'eng':'bul';
   if(!ocrW[lang])ocrW[lang]=await Tesseract.createWorker(lang,1,{logger:m=>m.status==='recognizing text'&&say('Разчитам… '+Math.round(m.progress*100)+'%')});
   const w=ocrW[lang];
   if(kind==='vin')await w.setParameters({tessedit_char_whitelist:'ABCDEFGHJKLMNPRSTUVWXYZ0123456789',tessedit_pageseg_mode:'11'});
+  if(kind==='km')await w.setParameters({tessedit_char_whitelist:'0123456789., kmKM',tessedit_pageseg_mode:mode});
   return(await w.recognize(img)).data.text}
 async function readVin(file,say){
   if('BarcodeDetector'in window)try{const c=await new BarcodeDetector().detect(await createImageBitmap(file));for(const b of c){const m=normVin(b.rawValue).match(/[A-HJ-NPR-Z0-9]{17}/);if(m)return m[0]}}catch{}
