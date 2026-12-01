@@ -34,11 +34,10 @@ async function syncAll() {
 }
 const VIGT = { ok: 'взета автоматично от BGToll', none: 'няма намерена валидна винетка в BGToll', inactive: 'BGToll показва неактивна винетка', exempt: 'освободен от винетка по BGToll' };
 function checksH(c) {
-  if (!c.plate) return '';
   const ago = c.vig ? Math.floor((Date.now() - c.vig.t) / 864e5) : 0;
   const when = c.vig ? (ago < 1 ? 'проверено днес' : ago === 1 ? 'проверено вчера' : `проверено преди ${ago} дни`) : 'още не е проверено';
-  const one = k => `<div class="row"><div><b>${REG[k].name}</b><span class="mut">${isDate(c.due?.[k]) ? 'до ' + fd(c.due[k]) : 'няма дата'}${c.chk?.[k] ? ', потвърдено ' + fd(c.chk[k]) : ''}</span></div>${btn('reg', isDate(c.due?.[k]) ? 'Обнови' : 'Вземи датата', c.id, isDate(c.due?.[k]) ? 'sec' : '', k)}</div>`;
-  return `<h2>Справки по номер</h2><div class="row"><div><b>Винетка</b><span class="mut">${c.demo ? 'примерна кола, без справка' : c.vig ? `${VIGT[c.vig.s] || ''}, ${when}` : when}${c.due?.vignette ? '<br>до ' + fd(c.due.vignette) : ''}</span></div>${c.demo ? '' : btn('vig', 'Обнови', c.id)}</div>${one('inspection')}${one('go')}`;
+  const one = k => `<div class="row"><div><b>${DOC[k]}</b><span class="mut">${isDate(c.due?.[k]) ? 'до ' + fd(c.due[k]) : 'няма дата'}${c.chk?.[k] ? ', записано ' + fd(c.chk[k]) : ''}</span></div>${btn('doc', isDate(c.due?.[k]) ? 'Обнови' : 'Снимай документ', c.id, isDate(c.due?.[k]) || k === 'casco' ? 'sec' : '', k)}</div>`;
+  return `<h2>Документи и справки</h2>${c.plate ? `<div class="row"><div><b>Винетка</b><span class="mut">${c.demo ? 'примерна кола, без справка' : c.vig ? `${VIGT[c.vig.s] || ''}, ${when}` : when}${c.due?.vignette ? '<br>до ' + fd(c.due.vignette) : ''}</span></div>${c.demo ? '' : btn('vig', 'Обнови', c.id)}</div>` : ''}${one('go')}${instH(c)}${one('inspection')}${one('casco')}${c.vin?.length === 17 ? `<div class="row"><div><b>Справка по VIN</b><span class="mut">преглед и километри от ИААА${c.regKm ? '<br>отчетени ' + kmf(c.regKm) : ''}</span></div>${btn('evin', 'Отвори', c.id, 'sec', 'car|' + c.id)}</div>` : ''}`;
 }
 A.vig = async id => {
   toast('Проверявам винетката…');

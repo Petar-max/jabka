@@ -77,7 +77,7 @@ V.car = id => {
   const D = dues(c), E = S.entries.filter(e => e.carId === id).sort((a, b) => a.date < b.date ? 1 : -1), k = costs(c), keys = Object.keys(k.cat);
   return `${stage(c)}<p class="mut" style="margin-top:8px">${esc([c.make, c.model, c.year, c.fuel].filter(Boolean).join(', '))}${c.vin ? `<br>VIN ${esc(c.vin)}` : ''}</p>
   ${oilCard(c)}${tiles(c)}<div class="acts">${btn('due', 'Срокове и масло', id)}${btn('passport', 'Паспорт за продажба', id)}${btn('carEdit', 'Редактирай', id)}</div>
-  ${checksH(c)}<h2>Срокове</h2>${D.map(d => `<div class="row"><div><b>${esc(d.name)}</b><span class="mut">${d.date ? fd(d.date) : ''}${d.nextKm ? (d.date ? ' или ' : '') + 'при ' + kmf(d.nextKm) : ''}</span></div>${tag(d)}</div>`).join('') || '<p>Добави винетка, застраховка, преглед и масло, за да получаваш напомняния.</p>'}
+  ${renewH(c)}${checksH(c)}<h2>Срокове</h2>${D.map(d => `<div class="row"><div><b>${esc(d.name)}</b><span class="mut">${d.date ? fd(d.date) : ''}${d.nextKm ? (d.date ? ' или ' : '') + 'при ' + kmf(d.nextKm) : ''}</span></div>${tag(d)}</div>`).join('') || '<p>Добави винетка, застраховка, преглед и масло, за да получаваш напомняния.</p>'}
   <h2>Колко ми струва</h2>${k.month ? `<div class="card"><div class="tot">${eur(k.month)}</div><p>средно на месец${k.perKm ? `, <b>${eur(k.perKm)} на километър</b> при ${kmf(k.kmMonth)} месечно` : ''}</p><div class="bar" aria-hidden="true">${keys.map(t => `<i style="flex:${k.cat[t]};background:${SHADES[Object.keys(TYPES).indexOf(t)]}"></i>`).join('')}</div>${keys.map(t => `<div style="display:flex;justify-content:space-between"><span><i style="display:inline-block;width:12px;height:12px;margin-right:8px;background:${SHADES[Object.keys(TYPES).indexOf(t)]}"></i>${TYPES[t]}</span><b>${eur(k.cat[t])}</b></div>`).join('')}<p class="mut" style="margin-top:10px">Последните 12 месеца. Застраховки, данък и винетка се разпределят по срока им.${k.perKm ? '' : ' За цена на километър са нужни два километража с поне 14 дни разлика.'}</p></div>` : '<p>Добави гориво, ремонт или застраховка и ще видиш разхода на месец и на километър.</p>'}
   <h2>Сервизна история</h2>${E.map(e => `<div class="row"><div><b>${esc(e.title || TYPES[e.type])}</b><span class="mut">${esc([fd(e.date), e.km ? kmf(e.km) : '', e.place].filter(Boolean).join(', '))}${e.note ? '<br>' + esc(e.note) : ''}</span>${thumbs(e.photos)}</div><b>${e.cost ? eur(e.cost) : ''}</b>${btn('entry', 'Отвори', id, 'sec', e.id)}</div>`).join('') || '<p>Още няма записи. Снимай последната фактура и започни от нея.</p>'}
   <div class="acts">${btn('carDel', 'Изтрий колата', id, 'del')}</div>`;
@@ -123,7 +123,7 @@ V.check = id => {
   <h2>Номер на рамата</h2>${x.vin ? `<p><b style="font-size:21px;letter-spacing:.05em;overflow-wrap:anywhere">${esc(x.vin)}</b><br>${i.ok ? esc([i.make, i.country, i.na ? (i.digit ? 'контролната цифра е вярна' : 'контролната цифра не излиза') : 'за европейски VIN контролната цифра не е задължителна'].filter(Boolean).join(', ')) : 'VIN трябва да има 17 знака, без I, O и Q.'}</p>` : '<p>Снимай VIN отблизо, по възможност от табелката или талона.</p>'}
   ${x.decTxt ? `<p>${esc(x.decTxt)}</p>` : ''}<div class="acts"><label class="btn pickb">Снимай сега<input type="file" accept="image/*" capture="environment" data-vin="${id}" aria-label="Снимай VIN сега"></label><label class="btn sec pickb">Качи от снимки<input type="file" accept="image/*" data-vin="${id}" aria-label="Качи снимка на VIN"></label></div><span id="ocr" class="mut"></span>
   ${x.recalls?.length ? `<details><summary>Кампании за изтегляне за модела в САЩ: ${x.recalls.length}</summary><ul>${x.recalls.map(r => `<li>${esc(r)}</li>`).join('')}</ul><p class="mut">Текстът е на английски, от NHTSA. Важи за модела; за конкретния VIN питай дилър.</p></details>` : ''}
-  <h2>Официални справки</h2><div class="acts">${ext(LINKS.inspection)}${ext(LINKS.go)}${ext(LINKS.vignette)}</div>
+  <h2>Официални справки</h2>${x.regKm || x.regGtp ? `<p>ИААА: ${esc([x.regKm ? kmf(x.regKm) : '', x.regGtp ? 'преглед до ' + fd(x.regGtp) : ''].filter(Boolean).join(', '))}</p>` : ''}<div class="acts">${btn('evin', 'Преглед и километри по VIN', id, x.vin?.length === 17 ? '' : 'sec', 'check|' + id)}${ext(LINKS.inspection)}${ext(LINKS.go)}${ext(LINKS.vignette)}</div>
   ${CHECK.map(g => `<h2>${g[0]}</h2>${g[1].map(q => `<div class="row"><div>${q[1]}</div><div class="seg" style="margin:0">${[['ok', 'Да'], ['bad', 'Не']].map(([k, t]) => `<button data-act="ans" data-id="${id}" data-x="${q[0]}:${k}" aria-pressed="${x.ans?.[q[0]] === k}" aria-label="${esc(q[1])}: ${t}">${t}</button>`).join('')}</div></div>`).join('')}`).join('')}
   <div class="acts">${btn('checkDel', 'Изтрий проверката', id, 'del')}</div>`;
 };
@@ -176,7 +176,7 @@ A.carEdit = id => {
     const ph = o.photo[0] ? await addPhoto(o.photo[0]) : c.photo || '';
     if (o.photo[0] && c.photo) await rm(c.photo);
     const np = normPlate(o.plate), old = c.plate, n = { ...c, ...o, photo: ph, plate: normPlate(o.plate), vin: normVin(o.vin), kmDate: o.km !== c.km ? today() : c.kmDate };
-    if (id && np !== old) { n.vig = null; n.chk = {}; n.demo = false; n.due = { ...n.due, vignette: '', go: '', inspection: '' }; }
+    if (id && np !== old) { n.vig = null; n.chk = {}; n.inst = {}; n.demo = false; n.due = { ...n.due, vignette: '', go: '', inspection: '' }; }
     if (id) Object.assign(c, n); else { n.id = uid(); n.due = {}; n.oil = { everyKm: 10000, everyMonths: 12 }; S.cars.push(n); location.hash = '#/car/' + n.id; navigator.storage?.persist?.(); }
     await save();
   });
@@ -243,7 +243,7 @@ A.reqDel = id => confirmD('Да изтрия ли запитването с оф
 const ck = id => S.checks.find(c => c.id === id);
 A.checkNew = async () => { const x = { id: uid(), date: today(), ans: {}, vin: '' }; S.checks.push(x); await save(); location.hash = '#/check/' + x.id; };
 A.checkEdit = id => { const x = ck(id); form('Обявената кола', [['vin', 'VIN, 17 знака'], ['make', 'Марка', 'text', { half: 1 }], ['model', 'Модел', 'text', { half: 1 }], ['year', 'Година', 'num', { half: 1 }], ['km', 'Километри', 'num', { half: 1 }]], x, async o => { setVin(x, normVin(o.vin)); Object.assign(x, { make: o.make, model: o.model, year: o.year, km: o.km }); await save(); }); };
-function setVin(x, v) { if (v !== x.vin) { delete x.decMake; delete x.decYear; delete x.decTxt; delete x.recalls; } x.vin = v; const i = vinInfo(v); x.digit = i.ok && i.na ? i.digit : null; }
+function setVin(x, v) { if (v !== x.vin) { delete x.regKm; delete x.regGtp; delete x.decMake; delete x.decYear; delete x.decTxt; delete x.recalls; } x.vin = v; const i = vinInfo(v); x.digit = i.ok && i.na ? i.digit : null; }
 A.decode = async id => {
   const x = ck(id), i = vinInfo(x.vin || ''); if (!i.ok) return toast('Първо снимай или въведи VIN със 17 знака.');
   const vin = x.vin; toast('Питам базата на NHTSA…');
@@ -316,5 +316,5 @@ bc.onmessage = async () => { await load(); if (!dlg.open && !location.hash.start
 (async () => {
   if (document.readyState === 'loading') await new Promise(r => addEventListener('DOMContentLoaded', r, { once: true }));
   try { await openDb(); await load(); } catch { app.innerHTML = '<h1>Няма достъп до паметта</h1><p>Изключи частния режим на браузъра и отвори отново.</p>'; return; }
-  await render(); syncAll(); window.onSaved?.(); if (!NATIVE && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { }); notify();
+  await render(); syncAll(); window.onSaved?.(); window.natSharedCheck?.(); if (!NATIVE && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { }); notify();
 })();

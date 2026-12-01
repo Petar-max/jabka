@@ -9,6 +9,7 @@ if (NATIVE) {
   window.open = u => { if (/^https:/.test(u)) nat('open', { u }); return null; };
   A.reg = (id, k) => nat('reg', { id, k, plate: car(id).plate });
   A.notif = () => nat('notif');
+  window.natSharedCheck = async () => { const s = nat('shared'); if (!s) return; try { const b = await (await fetch('shared/' + s.id)).blob(); await sharedDoc(new File([b], s.type === 'application/pdf' ? 'doc.pdf' : 'doc.jpg', { type: s.type })); } catch { toast('Споделеният файл не се отвори.'); } };
   window.natNotif = () => nat('notifState') === 1;
   window.onSaved = () => nat('dues', { list: allDues().filter(d => d.date).map(d => ({ n: d.name, c: carName(d.car), d: d.date })) });
   window.jabkaReg = async (id, k, text) => {

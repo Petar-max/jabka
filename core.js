@@ -53,6 +53,7 @@ const isLocal=()=>['localhost','127.0.0.1'].includes(location.hostname);
 const DUE={vignette:'Винетка',go:'Гражданска отговорност',casco:'Каско',inspection:'Технически преглед',tax:'Данък'};
 function dues(c){const o=[];
   for(const k in DUE)if(isDate(c.due?.[k])){const n=days(c.due[k]);o.push({k,car:c,name:DUE[k],date:c.due[k],n,txt:dayTxt(n),lvl:n<0||n<=7?'red':n<=30?'amber':'green'})}
+  for(const k in c.inst||{}){const x=(Array.isArray(c.inst[k])?c.inst[k]:[]).filter(x=>!x.paid&&isDate(x.d)).sort((a,b)=>a.d<b.d?-1:1)[0];if(x&&DUE[k]){const n=days(x.d);o.push({k:"inst"+k,car:c,name:"Вноска "+DUE[k],date:x.d,n,txt:dayTxt(n),lvl:n<0||n<=7?"red":n<=30?"amber":"green"})}}
   const oil=c.oil;
   if(oil&&(isDate(oil.date)||oil.km)){
     const date=isDate(oil.date)?addMonths(oil.date,oil.everyMonths||12):'',n=date?days(date):9999;
@@ -144,9 +145,11 @@ function verdict(x){const all=CHECK.flatMap(g=>g[1]),a=x.ans||{},bad=all.filter(
   if(x.digit===false){w+=3;sig.push('Контролната цифра на VIN не излиза. Провери дали номерът е преписан точно; ако е, не продължавай без преглед.')}
   if(x.decMake&&x.make&&!x.decMake.toLowerCase().includes(x.make.toLowerCase())&&!x.make.toLowerCase().includes(x.decMake.toLowerCase())){w+=3;sig.push(`VIN показва ${x.decMake}, а обявената марка е ${x.make}.`)}
   if(x.decYear&&x.year&&Math.abs(x.decYear-x.year)>1){w+=2;sig.push(`VIN показва моделна година ${x.decYear}, а е обявена ${x.year}.`)}
+  const roll=x.regKm&&x.km&&x.regKm>x.km;if(roll)sig.push(`Отчетените при преглед километри (${kmf(x.regKm)}) са повече от обявените (${kmf(x.km)}). Това е силен знак за върнат километраж.`);
+  if(x.regGtp&&x.regGtp<today()){w+=2;sig.push('По справката на ИААА прегледът е изтекъл на '+fd(x.regGtp)+'.')}
   if(x.recalls?.length)sig.push(`Намерени са ${x.recalls.length} кампании за изтегляне за този модел в САЩ. Питай дилър кои са изпълнени по този VIN.`);
   const crit=bad.filter(i=>i[2]>=5);let t,l;
-  if(crit.length){l='red';t='Не купувай, преди сериозните проблеми да бъдат изяснени'}
+  if(crit.length||roll){l='red';t='Не купувай, преди сериозните проблеми да бъдат изяснени'}
   else if(w>=8){l='red';t='Висок риск по това, което си отбелязал'}
   else if(unk.length>all.length/2){l='amber';t='Още няма достатъчно данни за становище'}
   else if(w>=3||unk.some(i=>i[2]>=5)){l='amber';t='Има въпроси за изясняване преди капаро'}
