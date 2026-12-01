@@ -52,7 +52,7 @@ const tag = d => `<span class="tag ${d.lvl}">${esc(d.txt)}</span>`;
 /* ================= ЕКРАНИ ================= */
 const V = {};
 V.garage = () => {
-  if (!S.cars.length) return `<h1>Всичко за колата на едно място</h1><p>Сроковете, сервизната история и фактурите стоят тук. Данните се пазят на това устройство.</p><div class="acts">${btn('carEdit', 'Добави кола', '', '')}${btn('demo', 'Разгледай с примерна кола')}</div>`;
+  if (!S.cars.length) return `<h1>Всичко за колата на едно място</h1><p>Сроковете, сервизната история и фактурите стоят тук. Данните се пазят на това устройство.</p><div class="acts">${btn('carAdd', 'Добави по номер', '', '')}${btn('demo', 'Разгледай с примерна кола')}</div>${installH()}`;
   return homeH();
 };
 const SHADES = ['#8fc7e0', '#ffc24b', '#7fd8a6', '#c9a0e8', '#ff9a8f', '#62c9c4', '#a7b0b6', '#d8b98a'];
@@ -61,7 +61,7 @@ V.car = id => {
   const D = dues(c), E = S.entries.filter(e => e.carId === id).sort((a, b) => a.date < b.date ? 1 : -1), k = costs(c), keys = Object.keys(k.cat);
   return `${stage(c)}<p class="mut" style="margin-top:8px">${esc([c.make, c.model, c.year, c.fuel].filter(Boolean).join(', '))}${c.vin ? `<br>VIN ${esc(c.vin)}` : ''}</p>
   ${oilCard(c)}${tiles(c)}<div class="acts">${btn('due', 'Срокове и масло', id)}${btn('passport', 'Паспорт за продажба', id)}${btn('carEdit', 'Редактирай', id)}</div>
-  <h2>Срокове</h2>${D.map(d => `<div class="row"><div><b>${esc(d.name)}</b><span class="mut">${d.date ? fd(d.date) : ''}${d.nextKm ? (d.date ? ' или ' : '') + 'при ' + kmf(d.nextKm) : ''}</span></div>${tag(d)}${LINKS[d.k] ? ext(LINKS[d.k]) : ''}</div>`).join('') || '<p>Добави винетка, застраховка, преглед и масло, за да получаваш напомняния.</p>'}
+  ${checksH(c)}<h2>Срокове</h2>${D.map(d => `<div class="row"><div><b>${esc(d.name)}</b><span class="mut">${d.date ? fd(d.date) : ''}${d.nextKm ? (d.date ? ' или ' : '') + 'при ' + kmf(d.nextKm) : ''}</span></div>${tag(d)}</div>`).join('') || '<p>Добави винетка, застраховка, преглед и масло, за да получаваш напомняния.</p>'}
   <h2>Колко ми струва</h2>${k.month ? `<div class="card"><div class="tot">${eur(k.month)}</div><p>средно на месец${k.perKm ? `, <b>${eur(k.perKm)} на километър</b> при ${kmf(k.kmMonth)} месечно` : ''}</p><div class="bar" aria-hidden="true">${keys.map(t => `<i style="flex:${k.cat[t]};background:${SHADES[Object.keys(TYPES).indexOf(t)]}"></i>`).join('')}</div>${keys.map(t => `<div style="display:flex;justify-content:space-between"><span><i style="display:inline-block;width:12px;height:12px;margin-right:8px;background:${SHADES[Object.keys(TYPES).indexOf(t)]}"></i>${TYPES[t]}</span><b>${eur(k.cat[t])}</b></div>`).join('')}<p class="mut" style="margin-top:10px">Последните 12 месеца. Застраховки, данък и винетка се разпределят по срока им.${k.perKm ? '' : ' За цена на километър са нужни два километража с поне 14 дни разлика.'}</p></div>` : '<p>Добави гориво, ремонт или застраховка и ще видиш разхода на месец и на километър.</p>'}
   <h2>Сервизна история</h2>${E.map(e => `<div class="row"><div><b>${esc(e.title || TYPES[e.type])}</b><span class="mut">${esc([fd(e.date), e.km ? kmf(e.km) : '', e.place].filter(Boolean).join(', '))}${e.note ? '<br>' + esc(e.note) : ''}</span>${thumbs(e.photos)}</div><b>${e.cost ? eur(e.cost) : ''}</b>${btn('entry', 'Отвори', id, 'sec', e.id)}</div>`).join('') || '<p>Още няма записи. Снимай последната фактура и започни от нея.</p>'}
   <div class="acts">${btn('carDel', 'Изтрий колата', id, 'del')}</div>`;
@@ -159,7 +159,8 @@ A.carEdit = id => {
     if (!o.name && !o.make && !o.plate) { toast('Въведи име, марка или номер.'); return false; }
     const ph = o.photo[0] ? await addPhoto(o.photo[0]) : c.photo || '';
     if (o.photo[0] && c.photo) await rm(c.photo);
-    const n = { ...c, ...o, photo: ph, plate: normPlate(o.plate), vin: normVin(o.vin), kmDate: o.km !== c.km ? today() : c.kmDate };
+    const np = normPlate(o.plate), old = c.plate, n = { ...c, ...o, photo: ph, plate: normPlate(o.plate), vin: normVin(o.vin), kmDate: o.km !== c.km ? today() : c.kmDate };
+    if (id && np !== old) { n.vig = null; n.chk = {}; n.demo = false; n.due = { ...n.due, vignette: '', go: '', inspection: '' }; }
     if (id) Object.assign(c, n); else { n.id = uid(); n.due = {}; n.oil = { everyKm: 10000, everyMonths: 12 }; S.cars.push(n); location.hash = '#/car/' + n.id; navigator.storage?.persist?.(); }
     await save();
   });
@@ -271,7 +272,7 @@ async function restore(file) {
   confirmD(`Копието има ${j.state.cars.length} коли. То ще замени всичко, което е сега на устройството.`, 'Замени', async () => { const old = photoIds(S); for (const [k, d] of Object.entries(j.photos || {})) if (/^ph:[\w-]{1,60}$/.test(k) && photoOk(d)) await put(k, d); S = Object.assign(blank(), j.state); await save(); for (const k of old) if (!photoIds(S).includes(k)) await rm(k); toast('Възстановено'); });
 }
 A.demo = async () => {
-  const c = { id: uid(), name: 'Ескалейд (пример)', plate: 'PB1234AB', make: 'Cadillac', model: 'Escalade', year: 2015, fuel: 'Бензин/газ', body: 'suv', color: '#14181b', km: 148200, kmDate: today(), vin: '', due: { vignette: addDays(today(), 5), go: addDays(today(), 24), inspection: addDays(today(), 96), tax: addDays(today(), 190) }, oil: { date: addMonths(today(), -7), km: 139500, everyKm: 10000, everyMonths: 12 } };
+  const c = { id: uid(), demo: true, name: 'Ескалейд (пример)', plate: 'PB1234AB', make: 'Cadillac', model: 'Escalade', year: 2015, fuel: 'Бензин/газ', body: 'suv', color: '#14181b', km: 148200, kmDate: today(), vin: '', due: { vignette: addDays(today(), 5), go: addDays(today(), 24), inspection: addDays(today(), 96), tax: addDays(today(), 190) }, oil: { date: addMonths(today(), -7), km: 139500, everyKm: 10000, everyMonths: 12 } };
   S.cars.push(c); const e = (m, km, type, title, cost, place = '') => S.entries.push({ id: uid(), carId: c.id, date: addMonths(today(), -m), km, type, title, cost, place, period: 12, photos: [] });
   e(7, 139500, 'oil', 'Масло и филтри', 165, 'Примерен сервиз'); e(5, 142000, 'tyres', 'Комплект летни гуми', 720); e(3, 144800, 'fuel', 'Гориво', 110); e(1, 147100, 'fuel', 'Гориво', 115); e(6, 0, 'insurance', 'Гражданска отговорност', 260); e(8, 0, 'vignette', 'Годишна винетка', 50);
   await save(); location.hash = '#/car/' + c.id;
@@ -301,5 +302,5 @@ document.addEventListener('change', async e => {
 bc.onmessage = async () => { await load(); if (!dlg.open && !location.hash.startsWith('#/z/') && !$('#app').contains(document.activeElement)) render(); };
 (async () => {
   try { await openDb(); await load(); } catch { app.innerHTML = '<h1>Няма достъп до паметта</h1><p>Изключи частния режим на браузъра и отвори отново.</p>'; return; }
-  await render(); if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { }); notify();
+  await render(); syncAll(); if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { }); notify();
 })();

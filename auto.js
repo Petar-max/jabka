@@ -1,0 +1,98 @@
+'use strict';
+/* ---- добавяне само по номер и справки ---- */
+const REG = {
+  inspection: { name: 'Технически преглед', who: 'ИА „Автомобилна администрация“', url: LINKS.inspection[1], how: 'Постави номера, въведи кода от картинката и натисни „Провери“.' },
+  go: { name: 'Гражданска отговорност', who: 'Гаранционен фонд', url: LINKS.go[1], how: 'Постави номера, потвърди, че не си робот, и натисни „Натисни за проверка“.' }
+};
+/* BGToll: единственият от трите регистъра без код за сигурност */
+async function vignette(plate) {
+  const j = await fetchT('https://check.bgtoll.bg/check/vignette/plate/BG/' + encodeURIComponent(plate), 15000);
+  if (j?.vignette) {
+    const to = String(j.vignette.validityDateTo || '').slice(0, 10), from = String(j.vignette.validityDateFrom || '').slice(0, 10);
+    if (j.vignette.exempt === true) return { s: 'exempt' };
+    if (!isDate(to) || normPlate(j.vignette.licensePlateNumber) !== plate) throw Error('неочакван отговор');
+    return { s: j.vignette.statusBoolean === false ? 'inactive' : 'ok', to, from };
+  }
+  if (/noVignette/.test(j?.status?.message || '')) return { s: 'none' };
+  throw Error('няма отговор');
+}
+async function syncVignette(id) {
+  const c = car(id); if (!c?.plate || c.demo) return null;
+  const plate = c.plate, r = await vignette(plate), n = car(id);
+  if (!n || n.plate !== plate) return null;
+  n.vig = { ...r, t: Date.now() };
+  n.due ||= {};
+  if (r.to) n.due.vignette = r.to;
+  await save(); return r;
+}
+let syncing = false;
+async function syncAll() {
+  if (syncing || !navigator.onLine) return; syncing = true; let ch = false;
+  try { for (const id of S.cars.filter(c => c.plate && !c.demo && Date.now() - (c.vig?.t || 0) > 20 * 36e5).map(c => c.id)) try { if (await syncVignette(id)) ch = true; } catch { } }
+  finally { syncing = false; }
+  if (ch && !dlg.open && /^(#\/?|#\/car\/.*)?$/.test(location.hash)) render(true);
+}
+const VIGT = { ok: 'взета автоматично от BGToll', none: 'няма намерена валидна винетка в BGToll', inactive: 'BGToll показва неактивна винетка', exempt: 'освободен от винетка по BGToll' };
+function checksH(c) {
+  if (!c.plate) return '';
+  const ago = c.vig ? Math.floor((Date.now() - c.vig.t) / 864e5) : 0;
+  const when = c.vig ? (ago < 1 ? 'проверено днес' : ago === 1 ? 'проверено вчера' : `проверено преди ${ago} дни`) : 'още не е проверено';
+  const one = k => `<div class="row"><div><b>${REG[k].name}</b><span class="mut">${isDate(c.due?.[k]) ? 'до ' + fd(c.due[k]) : 'няма дата'}${c.chk?.[k] ? ', потвърдено ' + fd(c.chk[k]) : ''}</span></div>${btn('reg', isDate(c.due?.[k]) ? 'Обнови' : 'Вземи датата', c.id, isDate(c.due?.[k]) ? 'sec' : '', k)}</div>`;
+  return `<h2>Справки по номер</h2><div class="row"><div><b>Винетка</b><span class="mut">${c.demo ? 'примерна кола, без справка' : c.vig ? `${VIGT[c.vig.s] || ''}, ${when}` : when}${c.due?.vignette ? '<br>до ' + fd(c.due.vignette) : ''}</span></div>${c.demo ? '' : btn('vig', 'Обнови', c.id)}</div>${one('inspection')}${one('go')}`;
+}
+A.vig = async id => {
+  toast('Проверявам винетката…');
+  try { const r = await syncVignette(id); if (r) toast(r.s === 'ok' ? 'Винетка до ' + fd(r.to) : 'Винетка: ' + VIGT[r.s]); await render(true); } catch { toast('BGToll не отговаря. Опитай по-късно.'); }
+};
+A.carAdd = () => form('Добави кола', [['plate', 'Регистрационен номер', 'text', { req: 1 }]], {}, async o => {
+  const pl = normPlate(o.plate);
+  if (!/^[A-Z0-9]{4,10}$/.test(pl)) { toast('Провери номера. Пиши го както е на табелата.'); return false; }
+  if (S.cars.some(c => c.plate === pl)) { toast('Тази кола вече е в гаража.'); return false; }
+  const c = { id: uid(), name: '', plate: pl, make: '', model: '', year: 0, fuel: '', vin: '', km: 0, body: 'sedan', color: '#14181b', due: {}, oil: { everyKm: 10000, everyMonths: 12 } };
+  S.cars.push(c); curCar = c.id; await save(); navigator.storage?.persist?.(); location.hash = '#/car/' + c.id;
+  syncVignette(c.id).then(r => { toast(r?.s === 'ok' ? 'Намерена винетка до ' + fd(r.to) : 'Винетка: ' + (VIGT[r?.s] || 'няма данни')); if (!dlg.open && location.hash === '#/car/' + c.id) render(true); }).catch(() => toast('Колата е добавена. BGToll не отговори, ще опитам пак.'));
+}, '<p class="mut">Само номерът стига. Винетката се взема автоматично, като номерът се изпраща към BGToll. За прегледа и застраховката регистрите искат ти да потвърдиш код за сигурност.</p>');
+/* дата от текст или снимка на екрана от официалната справка */
+function readReg(k, text) {
+  const T = text.replace(/\s+/g, ' '), D = [...T.matchAll(/(\d{1,2})\s?[.\/-]\s?(\d{1,2})\s?[.\/-]\s?(20\d\d)/g)].map(m => ({ i: m.index, e: m.index + m[0].length, s: `${m[3]}-${pad(m[2])}-${pad(m[1])}` })).filter(x => iso(dt(x.s)) === x.s);
+  const near = D.filter(x => /(валид\S* до|изтек\S* на|крайна дата|до дата|край|до)\s*:?\s*$/i.test(T.slice(Math.max(0, x.i - 30), x.i)));
+  const L = (near.length ? near : D).map(x => x.s).filter(s => s < addMonths(today(), 40)).sort();
+  // без надпис „до“ не приемаме минала дата: тя може да е дата на справката
+  const date = near.length ? L[L.length - 1] : L.filter(s => s > today()).pop();
+  const v = (T.toUpperCase().match(/(?:VIN|РАМА)[^A-Z0-9]{0,12}([A-HJ-NPR-Z0-9]{17})\b/) || [])[1] || '';
+  return { date: date || '', vin: v };
+}
+A.reg = async (id, k) => {
+  const c = car(id), R = REG[k];
+  show(`<h2 style="margin-top:0">${R.name}</h2><ol style="padding-left:22px"><li>${R.how}</li><li>Копирай резултата или направи снимка на екрана.</li><li>Върни се тук и го добави.</li></ol><p style="text-align:center">${plateH(c.plate)}</p><div class="acts"><button data-act="regOpen" data-id="${esc(id)}" data-x="${k}">Копирай номера и отвори</button></div><h2>Резултат</h2><div class="acts"><label class="btn sec" style="position:relative;margin:0">Снимка на екрана<input type="file" accept="image/*" id="regImg" aria-label="Снимка на екрана" style="position:absolute;inset:0;opacity:0"></label>${btn('regPaste', 'Постави текста', id, 'sec', k)}${btn('regDate', 'Въведи дата', id, 'sec', k)}</div><p class="mut" id="ocr">Справката е от ${R.who}. Снимката се разчита на устройството ти.</p><div class="acts">${btn('close', 'Затвори')}</div>`);
+  $('#regImg').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return; const say = t => { const o = $('#ocr', dlg); if (o) o.textContent = t; };
+    try { const r = readReg(k, await ocr(await shrink(f, 2200), 'reg', say)); if (!dlg.open) return; if (!r.date) return say('Не намерих дата на снимката. Пробвай „Въведи дата“.'); regForm(id, k, r); } catch (x) { say(x.message || 'Разчитането не успя.'); }
+  };
+};
+A.regOpen = async (id, k) => { const w = navigator.clipboard?.writeText(car(id).plate); window.open(REG[k].url, '_blank', 'noopener,noreferrer'); try { await w; } catch { } };
+A.regDate = (id, k) => regForm(id, k, { date: car(id).due?.[k] || '' });
+A.regPaste = async (id, k) => {
+  let t = ''; try { t = await navigator.clipboard.readText(); } catch { }
+  const r = t ? readReg(k, t) : {}; if (r.date) return regForm(id, k, r);
+  form('Постави резултата', [['t', 'Текст от справката', 'area', { req: 1 }]], {}, async o => { const q = readReg(k, o.t); if (!q.date) { toast('Не намерих дата в текста.'); return false; } setTimeout(() => regForm(id, k, q)); });
+};
+function regForm(id, k, r) {
+  form(REG[k].name, [['date', 'Валидна до (провери я)', 'date', { req: 1 }], ...(r.vin && !car(id).vin ? [['vin', 'VIN от справката']] : [])], r, async o => {
+    const c = car(id); c.due ||= {}; c.due[k] = o.date; (c.chk ||= {})[k] = today();
+    if (o.vin) { c.vin = normVin(o.vin); c.make ||= vinInfo(c.vin).make; }
+    await save(); toast('Записано. Ще ти напомня навреме.');
+  });
+}
+/* ---- инсталиране ---- */
+let installEv;
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; });
+addEventListener('appinstalled', () => { installEv = null; render(true); });
+const installH = () => standalone() ? '' : `<button class="row nav" style="width:100%;text-align:left;font-weight:600" data-act="install">${ic('plus')}<div>Инсталирай на телефона</div></button>`;
+A.install = async () => {
+  if (installEv) { const e = installEv; installEv = null; await e.prompt(); return; }
+  show(`<h2 style="margin-top:0">Инсталирай Жабката</h2>${ios ? '<ol><li>Отвори страницата в Safari.</li><li>Натисни бутона „Споделяне“ (квадрат със стрелка).</li><li>Избери „Към начален екран“ и „Добавяне“.</li></ol><p>На iPhone инсталираното приложение има отделна памет от Safari. Инсталирай го, преди да добавяш коли, или прехвърли данните със „Запази копие“ от екрана КАТ.</p>' : '<ol><li>Отвори страницата в Chrome.</li><li>Натисни ⋮ горе вдясно.</li><li>Избери „Инсталиране“ или „Добавяне към началния екран“.</li></ol>'}<div class="acts">${btn('close', 'Разбрах', '', '')}</div>`);
+};
+document.addEventListener('visibilitychange', () => { if (!document.hidden && db) syncAll(); });
