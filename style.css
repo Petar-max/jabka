@@ -45,3 +45,5 @@ iframe{width:100%;height:380px;border:0;border-radius:18px;background:#1a1e22;fi
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.two .card b{display:block;font-size:24px;font-weight:600}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 main:focus-visible{outline:none}
+.pbox{margin-bottom:12px}.pbox>b{font-weight:600}.pickb{position:relative;margin:0;gap:8px;overflow:hidden}.pickb input{position:absolute;inset:0;opacity:0;margin:0;height:100%;cursor:pointer}.pickb:focus-within{outline:2px solid var(--amber);outline-offset:2px}.pbox .pth:empty{display:none}.pdel{padding:0;border:0;background:none;position:relative;min-height:0}.pdel span{position:absolute;top:3px;right:3px;width:26px;height:26px;border-radius:50%;background:#000c;color:#fff;line-height:24px;font-size:20px}
+.pbox .acts{flex-wrap:nowrap;margin-bottom:6px}.pbox .pickb{flex:1;padding:10px 8px;min-width:0;text-align:center;line-height:1.2}

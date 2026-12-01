@@ -17,13 +17,29 @@ function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('o
 function show(html) { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); }
 const closeD = () => { if (dlg.open) dlg.close(); };
 
+
+/* ---- избор на снимка: камера или галерия ---- */
+const photoBox = (k, label, o) => `<div class="pbox ${o.half ? '' : 'w'}" data-pick="${k}" ${o.one ? 'data-one="1"' : ''}><b>${label}</b><div class="acts"><label class="btn ${o.req ? '' : 'sec'} pickb">${ic('cam')}Снимай сега<input type="file" accept="image/*" capture="environment" data-src="cam" aria-label="${esc(label)}: снимай сега"></label><label class="btn sec pickb">Качи от снимки<input type="file" accept="image/*" ${o.one ? '' : 'multiple'} data-src="lib" aria-label="${esc(label)}: качи от снимки"></label></div><div class="thumbs pth"></div></div>`;
+const picked = (f, k) => $(`[data-pick="${k}"]`, f)?._files || [];
+document.addEventListener('change', e => {
+  const box = e.target.dataset.src && e.target.closest('[data-pick]'); if (!box) return;
+  const L = [...e.target.files], cam = e.target.dataset.src === 'cam'; e.target.value = ''; if (!L.length) return;
+  for (const x of L) x._cam = cam && (NATIVE || Date.now() - x.lastModified < 6e5);
+  box._files = box.dataset.one ? [L[0]] : [...(box._files || []), ...L]; drawPicked(box);
+  box.dispatchEvent(new CustomEvent('picked', { detail: box._files[0], bubbles: true }));
+});
+function drawPicked(box) {
+  for (const i of $$('img', box)) URL.revokeObjectURL(i.src);
+  $('.pth', box).innerHTML = box._files.map((x, n) => `<button type="button" class="pdel" data-unpick="${n}" aria-label="Махни снимка ${n + 1}"><img alt="" src="${URL.createObjectURL(x)}"><span>×</span></button>`).join('');
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-unpick]'); if (!b) return; const box = b.closest('[data-pick]'); box._files = box._files.filter((_, n) => n !== +b.dataset.unpick); drawPicked(box); });
 /* ---- формуляр: [ключ, надпис, тип, настройки] ---- */
 function fieldH([k, label, type = 'text', o = {}], v) {
   const at = `name="${k}" ${o.req ? 'required' : ''}`;
   let i;
   if (type === 'select') i = `<select ${at}>${Object.entries(o.opts).map(([a, b]) => `<option value="${esc(a)}" ${String(v ?? '') === a ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>`;
   else if (type === 'area') i = `<textarea ${at} maxlength="1500">${esc(v)}</textarea>`;
-  else if (type === 'photos') i = `<input type="file" accept="image/*" name="${k}" ${o.one ? '' : 'multiple'}>`;
+  else if (type === 'photos') return photoBox(k, label, o);
   else if (type === 'num') i = `<input ${at} inputmode="decimal" pattern="[0-9\\s.,]*" value="${esc(v || '')}">`;
   else i = `<input ${at} type="${type}" maxlength="200" value="${esc(v)}" ${o.max ? `max="${o.max}"` : ''}>`;
   return `<label class="${o.half ? '' : 'w'}">${label}${i}</label>`;
@@ -35,7 +51,7 @@ function form(title, fields, val, onSave, extra = '') {
     e.preventDefault();
     const b = $('.acts button', f); if (b.disabled) return; b.disabled = true;
     const o = {};
-    for (const [k, , t] of fields) o[k] = t === 'photos' ? [...f.elements[k].files] : t === 'num' ? num(f.elements[k].value) : f.elements[k].value.trim();
+    for (const [k, , t] of fields) o[k] = t === 'photos' ? picked(f, k) : t === 'num' ? num(f.elements[k].value) : f.elements[k].value.trim();
     try { const r = await onSave(o); if (r !== false) { closeD(); render(); } }
     catch (x) { toast(x.name === 'QuotaExceededError' ? 'Няма място на устройството за тази снимка.' : 'Не се запази: ' + x.message); }
     b.disabled = false;
@@ -105,7 +121,7 @@ V.check = id => {
   <div class="note ${v.l === 'amber' ? '' : v.l}"><b>${v.t}</b>${v.sig.length || v.bad.length ? `<ul>${v.sig.map(s => `<li>${esc(s)}</li>`).join('')}${v.bad.map(b => `<li>Проблем: ${esc(b[1].charAt(0).toLowerCase() + b[1].slice(1))}</li>`).join('')}</ul>` : ''}<p class="mut">Отговорено: ${v.n - v.unk.length} от ${v.n}. Това е помощ по твоите отговори и не потвърждава състоянието или историята на колата.</p></div>
   <div class="acts">${btn('checkEdit', 'VIN, модел и километри', id)}${btn('decode', 'Разчети VIN', id, i?.ok ? '' : 'sec')}${btn('bookCheck', 'Запази преглед в сервиз', id)}${btn('checkBuy', 'Купих я, в гаража', id)}</div>
   <h2>Номер на рамата</h2>${x.vin ? `<p><b style="font-size:21px;letter-spacing:.05em;overflow-wrap:anywhere">${esc(x.vin)}</b><br>${i.ok ? esc([i.make, i.country, i.na ? (i.digit ? 'контролната цифра е вярна' : 'контролната цифра не излиза') : 'за европейски VIN контролната цифра не е задължителна'].filter(Boolean).join(', ')) : 'VIN трябва да има 17 знака, без I, O и Q.'}</p>` : '<p>Снимай VIN отблизо, по възможност от табелката или талона.</p>'}
-  ${x.decTxt ? `<p>${esc(x.decTxt)}</p>` : ''}<label class="btn sec" style="position:relative">Снимай VIN<input type="file" accept="image/*" data-vin="${id}" style="position:absolute;inset:0;opacity:0;cursor:pointer" aria-label="Снимай VIN"></label> <span id="ocr" class="mut"></span>
+  ${x.decTxt ? `<p>${esc(x.decTxt)}</p>` : ''}<div class="acts"><label class="btn pickb">Снимай сега<input type="file" accept="image/*" capture="environment" data-vin="${id}" aria-label="Снимай VIN сега"></label><label class="btn sec pickb">Качи от снимки<input type="file" accept="image/*" data-vin="${id}" aria-label="Качи снимка на VIN"></label></div><span id="ocr" class="mut"></span>
   ${x.recalls?.length ? `<details><summary>Кампании за изтегляне за модела в САЩ: ${x.recalls.length}</summary><ul>${x.recalls.map(r => `<li>${esc(r)}</li>`).join('')}</ul><p class="mut">Текстът е на английски, от NHTSA. Важи за модела; за конкретния VIN питай дилър.</p></details>` : ''}
   <h2>Официални справки</h2><div class="acts">${ext(LINKS.inspection)}${ext(LINKS.go)}${ext(LINKS.vignette)}</div>
   ${CHECK.map(g => `<h2>${g[0]}</h2>${g[1].map(q => `<div class="row"><div>${q[1]}</div><div class="seg" style="margin:0">${[['ok', 'Да'], ['bad', 'Не']].map(([k, t]) => `<button data-act="ans" data-id="${id}" data-x="${q[0]}:${k}" aria-pressed="${x.ans?.[q[0]] === k}" aria-label="${esc(q[1])}: ${t}">${t}</button>`).join('')}</div></div>`).join('')}`).join('')}
@@ -170,26 +186,28 @@ A.carDel = id => confirmD(`Да изтрия ли ${carName(car(id))} заедн
   if (car(id).photo) await rm(car(id).photo);
   S.cars = S.cars.filter(c => c.id !== id); S.entries = S.entries.filter(e => e.carId !== id); await save(); location.hash = '#/';
 });
-A.due = id => { const c = car(id), o = c.oil || {}; form('Срокове и масло', [...Object.entries(DUE).map(([k, n]) => [k, n + (k === 'tax' ? ' до' : ' важи до'), 'date', { half: 1 }]), ['oilDate', 'Последна смяна на масло', 'date', { half: 1, max: today() }], ['oilKm', 'Масло сменено при км', 'num', { half: 1 }], ['everyKm', 'Смяна на всеки (км)', 'num', { half: 1 }], ['everyMonths', 'или на всеки (месеца)', 'num', { half: 1 }]], { ...c.due, oilDate: o.date, oilKm: o.km, everyKm: o.everyKm || 10000, everyMonths: o.everyMonths || 12 }, async v => {
-  c.due = Object.fromEntries(Object.keys(DUE).map(k => [k, v[k]])); c.oil = { date: v.oilDate, km: v.oilKm, everyKm: v.everyKm || 10000, everyMonths: Math.min(120, Math.max(1, Math.round(v.everyMonths || 12))) }; await save();
+A.due = id => { const c = car(id), o = c.oil || {}; form('Срокове и масло', [...Object.entries(DUE).map(([k, n]) => [k, n + (k === 'tax' ? ' до' : ' важи до'), 'date', { half: 1 }]), ['everyKm', 'Смяна на всеки (км)', 'num', { half: 1 }], ['everyMonths', 'или на всеки (месеца)', 'num', { half: 1 }]], { ...c.due, everyKm: o.everyKm || 10000, everyMonths: o.everyMonths || 12 }, async v => {
+  c.due = Object.fromEntries(Object.keys(DUE).map(k => [k, v[k]])); c.oil = { ...o, everyKm: v.everyKm || 10000, everyMonths: Math.min(120, Math.max(1, Math.round(v.everyMonths || 12))) }; await save();
 }); };
 A.entry = (cid, eid) => {
   const c = car(cid), e = S.entries.find(x => x.id === eid);
   form(e ? 'Запис' : 'Нов запис', [['photos', 'Снимка на фактура или таблото', 'photos'], ['type', 'Вид', 'select', { opts: TYPES }], ['date', 'Дата', 'date', { req: 1, half: 1, max: today() }], ['km', 'Километри', 'num', { half: 1 }], ['cost', 'Цена в евро', 'num', { half: 1 }], ['period', 'Важи месеца', 'num', { half: 1 }], ['title', 'Какво е направено'], ['place', 'Сервиз / място'], ['note', 'Бележка', 'area']], e || { type: 'service', date: today(), period: 12 }, async o => {
-    const ph = await addPhotos(o.photos), n = { ...o, period: Math.min(120, Math.max(1, Math.round(o.period || 12))), photos: [...(e?.photos || []), ...ph] };
+    if (o.type === 'oil' && !o.photos.length && !e?.photos?.length) { toast('За смяна на масло е нужна снимка.'); return false; }
+    if (o.type === 'oil' && !o.km) { toast('Въведи километрите при смяната на масло.'); return false; }
+    const was = e?.type, ph = await addPhotos(o.photos), n = { ...o, period: Math.min(120, Math.max(1, Math.round(o.period || 12))), photos: [...(e?.photos || []), ...ph] };
     if (e) Object.assign(e, n); else S.entries.push({ ...n, id: uid(), carId: cid });
     if (o.km > (c.km || 0)) { c.km = o.km; c.kmDate = o.date; }
-    if (o.type === 'oil' && o.date >= (c.oil?.date || '')) c.oil = { everyKm: 10000, everyMonths: 12, ...c.oil, date: o.date, km: o.km || c.oil?.km || 0 };
+    if (o.type === 'oil' || was === 'oil') oilSync(c);
     await save();
   }, `${e ? thumbs(e.photos) : ''}<div class="acts"><button type="button" class="sec" data-act="readInv">Разчети фактурата</button>${e ? btn('entryDel', 'Изтрий записа', eid, 'del') : ''}</div><p id="ocr" class="mut">„Важи месеца“ е за винетка, застраховка и данък. Разчетеното винаги се проверява.</p>`);
   fillPhotos(dlg);
 };
 A.readInv = async () => {
-  const f = $('form', dlg), file = f.elements.photos.files[0]; if (!file) return toast('Първо избери снимка на фактурата.');
+  const f = $('form', dlg), file = picked(f, 'photos')[0]; if (!file) return toast('Първо избери снимка на фактурата.');
   const say = t => { const e = $('#ocr', dlg); if (e) e.textContent = t; };
   try { const r = readInvoice(await ocr(await shrink(file, 2000), 'inv', say)); if (!f.isConnected) return; for (const k in r) f.elements[k].value = r[k]; say(Object.keys(r).length ? 'Попълних каквото разчетох. Провери датата, километрите и сумата.' : 'Не разчетох данните. Въведи ги ръчно; снимката остава към записа.'); } catch (x) { say(x.message || 'Разчитането не успя.'); }
 };
-A.entryDel = id => { const e = S.entries.find(x => x.id === id); confirmD('Да изтрия ли записа и снимките му?', 'Изтрий', async () => { for (const p of e.photos || []) await rm(p); S.entries = S.entries.filter(x => x.id !== id); await save(); }); };
+A.entryDel = id => { const e = S.entries.find(x => x.id === id); confirmD('Да изтрия ли записа и снимките му?', 'Изтрий', async () => { for (const p of e.photos || []) await rm(p); S.entries = S.entries.filter(x => x.id !== id); if (e.type === 'oil' && car(e.carId)) oilSync(car(e.carId)); await save(); }); };
 A.ics = () => ics(allDues().filter(d => d.date).map(d => ({ id: d.car.id + d.k, date: d.date, title: `${d.name}: ${carName(d.car)}` })));
 A.notif = async () => { const r = await Notification.requestPermission(); if (r === 'granted') { await notify(true); toast('Известията са включени при отваряне. За напомняне и при затворено приложение добави сроковете в календара.'); } render(); };
 async function notify(force) {

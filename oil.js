@@ -2,6 +2,7 @@
 /* ---- километраж и дата от снимка ---- */
 /* Дата на заснемане от EXIF (най-ранната записана), иначе от файла. Чете се от оригинала, преди смаляване. */
 async function photoDate(file) {
+  if (file._cam) return { date: today(), src: 'cam' };
   const t = new TextDecoder('latin1').decode(await file.slice(0, 262144).arrayBuffer());
   const L = [...t.matchAll(/(20\d\d):(\d\d):(\d\d) \d\d:\d\d:\d\d/g)].map(m => `${m[1]}-${m[2]}-${m[3]}`).filter(s => iso(dt(s)) === s && s <= today()).sort();
   if (L.length) return { date: L[0], src: 'exif' };
@@ -44,28 +45,34 @@ async function kmFromPhoto(file, prev, say) {
 /* Закача разчитането към формуляр с полета photo, km и date. */
 function wirePhoto(prev, after) {
   const f = $('form', dlg), say = t => { const o = $('#ocr', dlg); if (o && f.isConnected) o.textContent = t; }; let seq = 0;
-  f.elements.photo.onchange = async () => {
-    const file = f.elements.photo.files[0]; if (!file) return; const n = ++seq;
+  $('[data-pick="photo"]', f).addEventListener('picked', async e => {
+    const file = e.detail; if (!file) return; const n = ++seq;
     const keepKm = f.elements.km.value, keepD = f.elements.date.value;
     try {
       const d = await photoDate(file); if (n !== seq || !f.isConnected) return;
       f.elements.date.value = d.date; after?.();
-      const dTxt = d.src === 'exif' ? `Датата ${fd(d.date)} е от снимката.` : `Снимката няма записана дата, взех ${fd(d.date)} от файла. Провери я.`;
+      const dTxt = d.src === 'cam' ? `Снимано сега, ${fd(d.date)}` : d.src === 'exif' ? `Датата ${fd(d.date)} е от снимката.` : `Снимката няма записана дата, взех ${fd(d.date)} от файла. Провери я.`;
       say(dTxt + ' Разчитам километрите…');
       const km = await kmFromPhoto(file, prev, t => say(dTxt + ' ' + t)); if (n !== seq || !f.isConnected) return;
       if (f.elements.km.value !== keepKm) return say(dTxt + ' Оставих километрите, които въведе.');
       if (km) { f.elements.km.value = km; say(`${dTxt} Разчетох ${kmf(km)}. Сравни с таблото.`); } else say(dTxt + ' Не разчетох километрите. Въведи ги ръчно.');
       after?.();
     } catch (e) { if (n === seq) say((e.message || 'Снимката не се разчете.') + ' Въведи километрите ръчно.'); }
-  };
+  });
   return f;
 }
-const PHOTOF = ['photo', 'Снимка на километража', 'photos', { one: 1 }];
+const PHOTOF = ['photo', 'Снимка на километража', 'photos', { one: 1, req: 1 }];
 /* ---- смяна на масло ---- */
+/* Напомнянето следва най-новата смяна в историята, и след поправка или изтриване. */
+function oilSync(c) {
+  const l = S.entries.filter(e => e.carId === c.id && e.type === 'oil' && e.km > 0).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.km - a.km)[0];
+  c.oil = { everyKm: 10000, everyMonths: 12, ...c.oil, date: l ? l.date : '', km: l ? Math.round(l.km) : 0 };
+}
 A.oil = id => {
   const c = car(id), ev = c.oil?.everyKm || 10000, std = [10000, 15000].includes(ev);
   form('Смених маслото', [PHOTOF, ['km', 'Километри при смяната', 'num', { req: 1, half: 1 }], ['date', 'Дата на смяната', 'date', { req: 1, half: 1, max: today() }], ['ev', 'Смяна на всеки', 'select', { half: 1, opts: { 10000: '10 000 км', 15000: '15 000 км', x: 'По мой избор' } }], ['own', 'Колко километра', 'num', { half: 1 }], ['place', 'Сервиз / масло', 'text', { half: 1 }], ['cost', 'Цена в евро', 'num', { half: 1 }]],
     { date: today(), ev: std ? String(ev) : 'x', own: std ? '' : ev }, async o => {
+      if (!o.photo.length) { toast('Нужна е снимка на километража. Снимай сега или качи от снимки.'); return false; }
       const per = o.ev === 'x' ? Math.round(o.own) : +o.ev;
       if (!(per >= 500 && per <= 100000)) { toast('Въведи на колко километра: между 500 и 100 000.'); return false; }
       if (!(o.km > 0 && o.km < 2e6)) { toast('Въведи километрите от таблото.'); return false; }
@@ -76,7 +83,7 @@ A.oil = id => {
       if (km >= (c.km || 0)) { c.km = km; c.kmDate = o.date; }
       await save();
       setTimeout(() => older ? toast('Записано в историята. По-новата смяна остава за напомнянето.') : oilDone(id));
-    }, '<div id="oilCalc"></div><p id="ocr" class="mut">Снимай таблото отблизо и без отблясък. Датата и километрите се попълват от снимката.</p>');
+    }, '<div id="oilCalc"></div><p id="ocr" class="mut">Снимката е задължителна. Снимай таблото отблизо и без отблясък. Датата и километрите се попълват от снимката.</p>');
   const calc = () => {
     const v = n => f.elements[n].value, per = v('ev') === 'x' ? Math.round(num(v('own'))) : +v('ev'), km = Math.round(num(v('km')));
     f.elements.own.closest('label').hidden = v('ev') !== 'x';
