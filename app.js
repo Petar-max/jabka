@@ -113,7 +113,7 @@ V.req = id => {
   ${L.map(s => `<div class="row"><div><b>${esc(s.name)}</b><span class="mut">${esc(s.phone)}${r.sent?.includes(s.id) ? ', отворено за изпращане' : ''}</span></div>${tel(s.phone) ? btn('wa', 'WhatsApp', id, 'sec', s.id) : ''}${btn('send', 'Сподели със снимка', id, '', s.id)}</div>`).join('') || `<p>Нямаш запазени сервизи за ${esc(r.city)}.</p>`}
   <div class="acts">${btn('shop', 'Добави сервиз')}<a class="btn sec" href="#/map">Намери на картата</a>${btn('reqDel', 'Изтрий', id, 'del')}</div>`;
 };
-V.buy = () => `<h1>Преди да купиш кола</h1><p>Снимай номера на рамата, мини през огледа и виж становище по това, което си отбелязал.</p><div class="acts">${btn('checkNew', 'Нова проверка', '', '')}</div>${[...S.checks].reverse().map(x => { const v = verdict(x); return `<a class="row" href="#/check/${x.id}"><div><b>${esc([x.make, x.model, x.year].filter(Boolean).join(' ') || x.vin || 'Нова проверка')}</b><span class="mut">${fd(x.date)}</span></div><span class="tag ${v.l}">${v.bad.length ? 'проблеми: ' + v.bad.length : 'неотговорени: ' + v.unk.length}</span></a>`; }).join('')}`;
+V.buy = () => `<h1>Преди да купиш кола</h1><a class="row nav" href="#/guide">${ic('guide')}<div>Наръчник: най-важното при покупка</div></a><p>Снимай номера на рамата, мини през огледа и виж становище по това, което си отбелязал.</p><div class="acts">${btn('checkNew', 'Нова проверка', '', '')}</div>${[...S.checks].reverse().map(x => { const v = verdict(x); return `<a class="row" href="#/check/${x.id}"><div><b>${esc([x.make, x.model, x.year].filter(Boolean).join(' ') || x.vin || 'Нова проверка')}</b><span class="mut">${fd(x.date)}</span></div><span class="tag ${v.l}">${v.bad.length ? 'проблеми: ' + v.bad.length : 'неотговорени: ' + v.unk.length}</span></a>`; }).join('')}`;
 V.check = id => {
   const x = S.checks.find(c => c.id === id); if (!x) return V.none();
   const v = verdict(x), i = x.vin ? vinInfo(x.vin) : null;
@@ -292,7 +292,7 @@ A.demo = async () => {
 };
 
 /* ================= ПУСКАНЕ ================= */
-const NAV = [['', 'Гараж', 'car'], ['map', 'Карта', 'map'], ['offers', 'Оферти', 'offers'], ['buy', 'Покупка', 'buy'], ['more', 'КАТ', 'more']];
+const NAV = [['', 'Гараж', 'car'], ['map', 'Карта', 'map'], ['offers', 'Оферти', 'offers'], ['buy', 'Покупка', 'buy'], ['guide', 'Съвети', 'guide'], ['more', 'КАТ', 'more']];
 let seq = 0;
 async function render(keep) {
   const n = ++seq, [, v = '', a = '', b = ''] = location.hash.split('/');
