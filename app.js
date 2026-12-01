@@ -279,9 +279,9 @@ A.passFile = async id => {
   download('pasport.html', new Blob([`<!doctype html><html lang="bg"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(o.name)}</title><style>body{font:17px/1.5 sans-serif;max-width:720px;margin:24px auto;padding:0 16px;color:#1d262b}section{border-top:1px solid #ccc}img{max-width:100%}</style><h1>${esc(o.name)}</h1><p>${esc(o.info)}</p><p>Данните са въведени от собственика. Към ${fd(o.d)}</p>${h}</html>`], { type: 'text/html' })); closeD();
 };
 A.backup = async () => { const photos = {}; for (const id of photoIds(S)) { const d = await get(id); if (d) photos[id] = d; } download(`jabka-${today()}.json`, new Blob([JSON.stringify({ app: 'jabka', state: S, photos })], { type: 'application/json' })); };
-const photoIds = s => [...s.cars.map(c => c.photo), ...s.entries.flatMap(e => e.photos || []), ...s.requests.flatMap(r => r.photos || [])].filter(Boolean);
+const photoIds = s => [...s.cars.map(c => c.photo), ...s.entries.flatMap(e => e.photos || []), ...s.requests.flatMap(r => r.photos || []), ...s.checks.flatMap(x => [...Object.values(x.notes || {}), ...(x.records || [])].flatMap(o => o?.photos || []))].filter(Boolean);
 async function restore(file) {
-  let j; try { j = JSON.parse(await file.text()); const s = j.state; if (j.app !== 'jabka' || s.v !== 1 || !['cars', 'entries', 'requests', 'shops', 'plates', 'appts', 'checks'].every(k => Array.isArray(s[k]) && s[k].every(x => /^[\w-]{1,60}$/.test(x.id)))) throw 0; if (![...s.cars, ...s.entries, ...s.requests].every(x => [x.photo, ...(x.photos || [])].every(p => !p || /^ph:[\w-]{1,60}$/.test(p)))) throw 0; } catch { return toast('Това не е копие от Жабката.'); }
+  let j; try { j = JSON.parse(await file.text()); const s = j.state; if (j.app !== 'jabka' || s.v !== 1 || !['cars', 'entries', 'requests', 'shops', 'plates', 'appts', 'checks'].every(k => Array.isArray(s[k]) && s[k].every(x => /^[\w-]{1,60}$/.test(x.id)))) throw 0; if (!s.checks.every(x => (x.records || []).every(r => /^[\w-]{1,60}$/.test(r.id)))) throw 0; if (![...s.cars, ...s.entries, ...s.requests, ...s.checks.flatMap(x => [...Object.values(x.notes || {}), ...(x.records || [])])].every(x => [x.photo, ...(x.photos || [])].every(p => !p || /^ph:[\w-]{1,60}$/.test(p)))) throw 0; } catch { return toast('Това не е копие от Жабката.'); }
   confirmD(`Копието има ${j.state.cars.length} коли. То ще замени всичко, което е сега на устройството.`, 'Замени', async () => { const old = photoIds(S); for (const [k, d] of Object.entries(j.photos || {})) if (/^ph:[\w-]{1,60}$/.test(k) && photoOk(d)) await put(k, d); S = Object.assign(blank(), j.state); await save(); for (const k of old) if (!photoIds(S).includes(k)) await rm(k); toast('Възстановено'); });
 }
 A.demo = async () => {
@@ -296,7 +296,7 @@ const NAV = [['', 'Гараж', 'car'], ['map', 'Карта', 'map'], ['offers',
 let seq = 0;
 async function render(keep) {
   const n = ++seq, [, v = '', a = '', b = ''] = location.hash.split('/');
-  const cur = { car: '', req: 'offers', check: 'buy' }[v] ?? v;
+  const cur = { car: '', req: 'offers', check: 'buy', walk: 'buy', cmp: 'buy' }[v] ?? v;
   $('#nav').innerHTML = NAV.map(([k, t, i]) => `<a href="#/${k}" ${k === cur ? 'aria-current="page"' : ''}>${ic(i)}${t}</a>`).join('');
   const h = v === 'z' ? await openLink(a, b) : (Object.hasOwn(V, v || 'garage') ? V[v || 'garage'] : V.none)(a);
   if (n !== seq) return; app.innerHTML = h; wireHome(); await fillPhotos(app); if (n === seq && !keep) fillPlaces();
@@ -309,7 +309,7 @@ document.addEventListener('change', async e => {
   if (t.id === 'restore' && t.files[0]) { const f = t.files[0]; t.value = ''; restore(f); }
   if (t.dataset.vin && t.files[0]) {
     const x = ck(t.dataset.vin), say = m => { const o = $('#ocr', app); if (o) o.textContent = m; };
-    try { const v = await readVin(t.files[0], say); t.value = ''; if (!v) return say('Не разчетох 17 знака. Снимай по-отблизо и без отблясък или го въведи ръчно.'); form('Провери разчетения VIN', [['vin', 'Сравни всеки знак със снимката', 'text', { req: 1 }]], { vin: v }, async o => { setVin(x, normVin(o.vin)); await save(); }); say(''); } catch (z) { say(z.message || 'Разчитането не успя.'); }
+    try { const v = await readVin(t.files[0], say); t.value = ''; if (!v) return say('Не разчетох 17 знака. Снимай по-отблизо и без отблясък или го въведи ръчно.'); form('Провери разчетения VIN', [['vin', 'Сравни всеки знак със снимката', 'text', { req: 1 }]], { vin: v }, async o => { setVin(x, normVin(o.vin)); x.vinOk = true; await save(); }); say(''); } catch (z) { say(z.message || 'Разчитането не успя.'); }
   }
 });
 bc.onmessage = async () => { await load(); if (!dlg.open && !location.hash.startsWith('#/z/') && !$('#app').contains(document.activeElement)) render(); };
