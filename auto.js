@@ -114,3 +114,23 @@ A.install = async () => {
   show(`<h2 style="margin-top:0">Инсталирай Жабката</h2>${ios ? '<ol><li>Отвори страницата в Safari.</li><li>Натисни бутона „Споделяне“ (квадрат със стрелка).</li><li>Избери „Към начален екран“ и „Добавяне“.</li></ol><p>На iPhone инсталираното приложение има отделна памет от Safari. Инсталирай го, преди да добавяш коли, или прехвърли данните със „Запази копие“ от екрана КАТ.</p>' : '<ol><li>Отвори страницата в Chrome.</li><li>Натисни ⋮ горе вдясно.</li><li>Избери „Инсталиране“ или „Добавяне към началния екран“.</li></ol>'}<div class="acts">${btn('close', 'Разбрах', '', '')}</div>`);
 };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && db) syncAll(); });
+
+/* ---------- Бързи проверки: преглед, застраховка, винетка, глоби ---------- */
+Object.assign(IC, { shield: 'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5', fine: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3', road: 'M8 3 4 21M16 3l4 18M12 5v3M12 11v3M12 17v3' });
+const FINES = 'https://e-uslugi.mvr.bg/services/obligations';
+function quickH(c) {
+  const t = (act, icn, label) => `<button class="tile" data-act="${act}" data-id="${esc(c.id)}">${ic(icn)}${label}</button>`;
+  return `<h2>Провери онлайн</h2><div class="tiles q4">${t('qIns', 'ok', 'Преглед')}${t('qGo', 'shield', 'Застраховка')}${t('qVig', 'road', 'Винетка')}${t('fines', 'fine', 'Глоби')}</div>`;
+}
+const needPlate = id => { const c = car(id); if (c?.plate) return c; toast('Първо добави регистрационния номер.'); A.carEdit(id); return null; };
+A.qIns = id => needPlate(id) && A.reg(id, 'inspection');
+A.qGo = id => needPlate(id) && A.reg(id, 'go');
+A.qVig = async id => { const c = needPlate(id); if (!c) return; if (c.demo) return toast('Това е примерна кола. Провери с твоята.'); await A.vig(id); };
+A.fines = id => {
+  const c = needPlate(id); if (!c) return;
+  show(`<h2 style="margin-top:0">Глоби</h2><p>Проверката е в портала на МВР. Освен номера там се иска и твоето <b>ЕГН</b> – въвеждаш го само на сайта на МВР, приложението не го пази.</p>
+  <ol style="padding-left:22px"><li>Избери „Физическо лице“ и въведи ЕГН.</li><li>При „Допълнителни данни“ избери „Регистрационен номер на МПС“ и постави номера.</li><li>Натисни „Провери“.</li></ol>
+  <p style="text-align:center">${plateH(c.plate)}</p><div class="acts"><button data-act="finesOpen" data-id="${esc(id)}">Копирай номера и отвори МВР</button>${btn('close', 'Затвори')}</div>
+  <p class="mut">Ако имаш фиш или постановление, можеш да го провериш и платиш там по номера му.</p>`);
+};
+A.finesOpen = async id => { const w = navigator.clipboard?.writeText(car(id).plate); window.open(FINES, '_blank', 'noopener,noreferrer'); try { await w; } catch { } };
