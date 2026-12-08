@@ -22,7 +22,9 @@ async function syncVignette(id) {
   if (!n || n.plate !== plate) return null;
   n.vig = { ...r, t: Date.now() };
   n.due ||= {};
-  if (r.to) n.due.vignette = r.to;
+  // Не съкращава бъдеща дата, въведена на ръка (например нова винетка, която още не важи в BGToll).
+  const cur = n.due.vignette;
+  if (r.to && !(isDate(cur) && cur > r.to && cur >= today())) n.due.vignette = r.to;
   await save(); return r;
 }
 let syncing = false;
@@ -37,8 +39,25 @@ function checksH(c) {
   const ago = c.vig ? Math.floor((Date.now() - c.vig.t) / 864e5) : 0;
   const when = c.vig ? (ago < 1 ? 'проверено днес' : ago === 1 ? 'проверено вчера' : `проверено преди ${ago} дни`) : 'още не е проверено';
   const one = k => `<div class="row"><div><b>${DOC[k]}</b><span class="mut">${isDate(c.due?.[k]) ? 'до ' + fd(c.due[k]) : 'няма дата'}${c.chk?.[k] ? ', записано ' + fd(c.chk[k]) : ''}</span></div>${btn('doc', isDate(c.due?.[k]) ? 'Обнови' : 'Снимай документ', c.id, isDate(c.due?.[k]) || k === 'casco' ? 'sec' : '', k)}</div>`;
-  return `<h2>Документи и справки</h2>${c.plate ? `<div class="row"><div><b>Винетка</b><span class="mut">${c.demo ? 'примерна кола, без справка' : c.vig ? `${VIGT[c.vig.s] || ''}, ${when}` : when}${c.due?.vignette ? '<br>до ' + fd(c.due.vignette) : ''}</span></div>${c.demo ? '' : btn('vig', 'Обнови', c.id)}</div>` : ''}${one('go')}${instH(c)}${one('inspection')}${one('casco')}${c.vin?.length === 17 ? `<div class="row"><div><b>Справка по VIN</b><span class="mut">преглед и километри от ИААА${c.regKm ? '<br>отчетени ' + kmf(c.regKm) : ''}</span></div>${btn('evin', 'Отвори', c.id, 'sec', 'car|' + c.id)}</div>` : ''}`;
+  const man = !c.demo && isDate(c.due?.vignette) && c.due.vignette !== c.vig?.to;
+  return `<h2>Документи и справки</h2><div class="row"><div><b>Винетка</b><span class="mut">${isDate(c.due?.vignette) ? 'до ' + fd(c.due.vignette) + (man ? ', въведена на ръка' : '') : 'няма дата'}${c.demo ? '<br>примерна кола, без справка' : c.plate ? '<br>BGToll: ' + (c.vig ? `${VIGT[c.vig.s] || ''}, ${when}` : when) : ''}</span></div><div class="acts" style="margin:0">${c.demo || !c.plate ? '' : btn('vig', 'Провери в BGToll', c.id)}${btn('vigSet', 'Промени датата', c.id, c.demo || !c.plate ? '' : 'sec')}</div></div>${one('go')}${instH(c)}${one('inspection')}${one('casco')}${c.vin?.length === 17 ? `<div class="row"><div><b>Справка по VIN</b><span class="mut">преглед и километри от ИААА${c.regKm ? '<br>отчетени ' + kmf(c.regKm) : ''}</span></div>${btn('evin', 'Отвори', c.id, 'sec', 'car|' + c.id)}</div>` : ''}`;
 }
+// Ръчна винетка: избираш вида и от кога, датата до се смята сама (може и да се пише направо).
+const VIGK = { year: ['Годишна', 12], quarter: ['Тримесечна', 3], month: ['Месечна', 1], week: ['Седмична', 0], weekend: ['Уикенд', 0] };
+const vigTo = (k, from) => !isDate(from) || !VIGK[k] ? '' : k === 'week' ? addDays(from, 6) : k === 'weekend' ? addDays(from, 2) : addDays(addMonths(from, VIGK[k][1]), -1);
+A.vigSet = id => {
+  const c = car(id); if (!c) return;
+  form('Винетка', [['kind', 'Вид', 'select', { half: 1, opts: { '': 'Избери', ...Object.fromEntries(Object.entries(VIGK).map(([k, v]) => [k, v[0]])) } }], ['from', 'Важи от', 'date', { half: 1 }], ['to', 'Важи до', 'date', { req: 1, half: 1 }], ['cost', 'Цена в евро (за разходите)', 'num', { half: 1 }]],
+    { from: today(), to: c.due?.vignette || '' }, async o => {
+      if (!isDate(o.to)) { toast('Въведи до кога важи.'); return false; }
+      if (isDate(o.from) && o.from > o.to) { toast('„Важи до“ е преди „Важи от“.'); return false; }
+      c.due ||= {}; c.due.vignette = o.to;
+      if (o.cost > 0) S.entries.push({ id: uid(), carId: id, type: 'vignette', title: ((VIGK[o.kind] || [])[0] || '') + ' винетка', date: isDate(o.from) && o.from <= today() ? o.from : today(), km: 0, cost: o.cost, period: Math.max(1, (VIGK[o.kind] || [, 12])[1] || 1), place: '', note: '', photos: [] });
+      await save(); toast('Винетка до ' + fd(o.to));
+    }, `<p class="mut">Избери вида и от кога важи – датата „до“ се попълва сама. Точната дата виждаш в BGToll или на касовата бележка.</p>`);
+  const f = $('form', dlg), upd = () => { const t = vigTo(f.elements.kind.value, f.elements.from.value); if (t) f.elements.to.value = t; };
+  f.elements.kind.onchange = upd; f.elements.from.onchange = upd;
+};
 A.vig = async id => {
   toast('Проверявам винетката…');
   try { const r = await syncVignette(id); if (r) toast(r.s === 'ok' ? 'Винетка до ' + fd(r.to) : 'Винетка: ' + VIGT[r.s]); await render(true); } catch { toast('BGToll не отговаря. Опитай по-късно.'); }
