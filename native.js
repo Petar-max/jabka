@@ -17,7 +17,7 @@ if (NATIVE) {
     const c = car(id); if (!c) return; const r = readReg(k, text);
     // при прегледа форматът е познат и се записва направо; застраховката се показва за потвърждение
     if (k === 'inspection' && r.date && text.toUpperCase().replace(/\s/g, '').includes(c.plate)) {
-      c.due ||= {}; c.due[k] = r.date; (c.chk ||= {})[k] = today(); if (r.vin && !c.vin) { c.vin = r.vin; c.make ||= vinInfo(r.vin).make; }
+      c.due ||= {}; c.due[k] = r.date; (c.chk ||= {})[k] = today(); (c.how ||= {})[k] = 'reg'; if (r.vin && !c.vin) { c.vin = r.vin; c.make ||= vinInfo(r.vin).make; }
       await save(); await render(true); toast('Прегледът е записан до ' + fd(r.date)); return;
     }
     if (!r.date) toast('Не намерих дата. Въведи я ръчно.');

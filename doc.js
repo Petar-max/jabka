@@ -117,7 +117,7 @@ function docForm(id, k, text, pages) {
     if (!isG && L.length !== +o.n - 1) { toast('Въведи датите на всички вноски.'); return false; }
     if (new Set(L).size !== L.length) { toast('Две вноски са с една и съща дата.'); return false; }
     const ph = await addPhotos(pages), key = k + e, old = S.entries.find(x => x.carId === id && x.doc === key);
-    c.due ||= {}; c.due[k] = e; (c.chk ||= {})[k] = today(); delete c.renew?.[k];
+    c.due ||= {}; c.due[k] = e; (c.chk ||= {})[k] = today(); (c.how ||= {})[k] = 'doc'; delete c.renew?.[k];
     if (!isG) (c.inst ||= {})[k] = L.map(d => ({ d, paid: d < addDays(today(), -30) }));
     const en = { carId: id, doc: key, date: (isG ? o.done : o.start && o.start <= today() ? o.start : '') || today(), km: isG ? o.km : 0, type: isG ? 'other' : 'insurance', title: DOC[k], cost: o.cost, period: 12, place: '', note: isG ? '' : `Валидна до ${fd(e)}` };
     if (old) Object.assign(old, en, { photos: ph.length ? [...(old.photos || []), ...ph] : old.photos }); else S.entries.push({ ...en, id: uid(), photos: ph });
@@ -171,7 +171,7 @@ function evinForm(v, r) {
   form('Резултат от справката', [['date', 'Преглед валиден до', 'date', { half: 1 }], ['km', 'Последно отчетени км', 'num', { half: 1 }]], r, async o => {
     if (!o.date && !o.km) { toast('Въведи поне едно от двете.'); return false; }
     const km = Math.round(o.km);
-    if (chk) { x.regKm = km || 0; x.regGtp = o.date; } else { if (o.date) { (x.due ||= {}).inspection = o.date; (x.chk ||= {}).inspection = today(); } x.regKm = km || x.regKm || 0; }
+    if (chk) { x.regKm = km || 0; x.regGtp = o.date; } else { if (o.date) { (x.due ||= {}).inspection = o.date; (x.chk ||= {}).inspection = today(); (x.how ||= {}).inspection = 'evin'; } x.regKm = km || x.regKm || 0; }
     await save();
     const said = x.km || 0; toast(km && said && km > said ? 'Внимание: отчетените километри са повече от въведените!' : 'Записано');
   }, '<p class="mut">Сравни със снимката, преди да запазиш.</p>');

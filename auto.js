@@ -25,7 +25,7 @@ async function syncVignette(id) {
   n.due ||= {};
   // Не съкращава бъдеща дата, въведена на ръка (например нова винетка, която още не важи в BGToll).
   const cur = n.due.vignette;
-  if (r.to && !(isDate(cur) && cur > r.to && cur >= today())) n.due.vignette = r.to;
+  if (r.to && !(isDate(cur) && cur > r.to && cur >= today())) { n.due.vignette = r.to; (n.how ||= {}).vignette = 'bgtoll'; }
   await save(); return r;
 }
 let syncing = false;
@@ -39,7 +39,7 @@ const VIGT = { ok: 'взета автоматично от BGToll', none: 'ня�
 function checksH(c) {
   const ago = c.vig ? Math.floor((Date.now() - c.vig.t) / 864e5) : 0;
   const when = c.vig ? (ago < 1 ? 'проверено днес' : ago === 1 ? 'проверено вчера' : `проверено преди ${ago} дни`) : 'още не е проверено';
-  const one = k => `<div class="row"><div><b>${DOC[k]}</b><span class="mut">${isDate(c.due?.[k]) ? 'до ' + fd(c.due[k]) : 'няма дата'}${c.chk?.[k] ? ', записано ' + fd(c.chk[k]) : ''}</span></div>${btn('doc', isDate(c.due?.[k]) ? 'Обнови' : 'Снимай документ', c.id, isDate(c.due?.[k]) || k === 'casco' ? 'sec' : '', k)}</div>`;
+  const one = k => `<div class="row"><div><b>${DOC[k]}</b><span class="mut">${isDate(c.due?.[k]) ? 'до ' + fd(c.due[k]) + ', ' + leftT(c.due[k]) : 'няма дата'}${c.chk?.[k] ? `<br>${c.how?.[k] ? 'от ' + DSRC[c.how[k]] + ', ' : ''}записано ${fd(c.chk[k])}` : ''}</span></div>${btn('doc', isDate(c.due?.[k]) ? 'Обнови' : 'Снимай документ', c.id, isDate(c.due?.[k]) || k === 'casco' ? 'sec' : '', k)}</div>`;
   const man = !c.demo && isDate(c.due?.vignette) && c.due.vignette !== c.vig?.to;
   return `<h2>Документи и справки</h2><div class="row"><div><b>Винетка</b><span class="mut">${isDate(c.due?.vignette) ? 'до ' + fd(c.due.vignette) + (man ? ', въведена на ръка' : '') : 'няма дата'}${c.demo ? '<br>примерна кола, без справка' : c.plate ? '<br>BGToll: ' + (c.vig ? `${VIGT[c.vig.s] || ''}, ${when}` : when) : ''}</span></div><div class="acts" style="margin:0">${c.demo || !c.plate ? '' : btn('vig', 'Провери в BGToll', c.id)}${btn('vigSet', 'Промени датата', c.id, c.demo || !c.plate ? '' : 'sec')}</div></div>${one('go')}${instH(c)}${one('inspection')}${one('casco')}${c.vin?.length === 17 ? `<div class="row"><div><b>Справка по VIN</b><span class="mut">преглед и километри от ИААА${c.regKm ? '<br>отчетени ' + kmf(c.regKm) : ''}</span></div>${btn('evin', 'Отвори', c.id, 'sec', 'car|' + c.id)}</div>` : ''}`;
 }
@@ -52,7 +52,7 @@ A.vigSet = id => {
     { from: today(), to: c.due?.vignette || '' }, async o => {
       if (!isDate(o.to)) { toast('Въведи до кога важи.'); return false; }
       if (isDate(o.from) && o.from > o.to) { toast('„Важи до“ е преди „Важи от“.'); return false; }
-      c.due ||= {}; c.due.vignette = o.to;
+      c.due ||= {}; c.due.vignette = o.to; (c.how ||= {}).vignette = 'hand';
       if (o.cost > 0) S.entries.push({ id: uid(), carId: id, type: 'vignette', title: ((VIGK[o.kind] || [])[0] || '') + ' винетка', date: isDate(o.from) && o.from <= today() ? o.from : today(), km: 0, cost: o.cost, period: Math.max(1, (VIGK[o.kind] || [, 12])[1] || 1), place: '', note: '', photos: [] });
       await save(); toast('Винетка до ' + fd(o.to));
     }, `<p class="mut">Избери вида и от кога важи – датата „до“ се попълва сама. Точната дата виждаш в BGToll или на касовата бележка.</p>`);
@@ -83,14 +83,14 @@ function readReg(k, text) {
 }
 A.reg = async (id, k) => {
   const c = car(id), R = REG[k];
-  show(`<h2 style="margin-top:0">${R.name}</h2><ol style="padding-left:22px"><li>${R.how}</li><li>Копирай резултата или направи снимка на екрана.</li><li>Върни се тук и го добави.</li></ol><p style="text-align:center">${plateH(c.plate)}</p><div class="acts"><button data-act="regOpen" data-id="${esc(id)}" data-x="${k}">Копирай номера и отвори</button></div><h2>Резултат</h2><div class="acts"><label class="btn sec" style="position:relative;margin:0">Снимка на екрана<input type="file" accept="image/*" id="regImg" aria-label="Снимка на екрана" style="position:absolute;inset:0;opacity:0"></label>${btn('regPaste', 'Постави текста', id, 'sec', k)}${btn('regDate', 'Въведи дата', id, 'sec', k)}</div><p class="mut" id="ocr">Справката е от ${R.who}. Снимката се разчита на устройството ти.</p><div class="acts">${btn('close', 'Затвори')}</div>`);
+  show(`<h2 style="margin-top:0">${R.name}</h2>${k === 'vignette' ? '' : savedH(c, k)}<ol style="padding-left:22px"><li>${R.how}</li><li>Копирай резултата или направи снимка на екрана.</li><li>Върни се тук и го добави.</li></ol><p style="text-align:center">${plateH(c.plate)}</p><div class="acts"><button data-act="regOpen" data-id="${esc(id)}" data-x="${k}">Копирай номера и отвори</button></div><h2>Резултат</h2><div class="acts"><label class="btn sec" style="position:relative;margin:0">Снимка на екрана<input type="file" accept="image/*" id="regImg" aria-label="Снимка на екрана" style="position:absolute;inset:0;opacity:0"></label>${btn('regPaste', 'Постави текста', id, 'sec', k)}${btn('regDate', 'Въведи дата', id, 'sec', k)}</div><p class="mut" id="ocr">Справката е от ${R.who}. Снимката се разчита на устройството ти.</p><div class="acts">${btn('close', 'Затвори')}</div>`);
   $('#regImg').onchange = async e => {
     const f = e.target.files[0]; if (!f) return; const say = t => { const o = $('#ocr', dlg); if (o) o.textContent = t; };
     try { const r = readReg(k, await ocr(await shrink(f, 2200), 'reg', say)); if (!dlg.open) return; if (!r.date) return say('Не намерих дата на снимката. Пробвай „Въведи дата“.'); regForm(id, k, r); } catch (x) { say(x.message || 'Разчитането не успя.'); }
   };
 };
 A.regOpen = async (id, k) => { const w = navigator.clipboard?.writeText(car(id).plate); window.open(REG[k].url, '_blank', 'noopener,noreferrer'); try { await w; } catch { } };
-A.regDate = (id, k) => regForm(id, k, { date: car(id).due?.[k] || '' });
+A.regDate = (id, k) => regForm(id, k, { date: car(id).due?.[k] || '', how: 'hand' });
 A.regPaste = async (id, k) => {
   let t = ''; try { t = await navigator.clipboard.readText(); } catch { }
   const r = t ? readReg(k, t) : {}; if (r.date) return regForm(id, k, r);
@@ -98,7 +98,7 @@ A.regPaste = async (id, k) => {
 };
 function regForm(id, k, r) {
   form(REG[k].name, [['date', 'Валидна до (провери я)', 'date', { req: 1 }], ...(r.vin && !car(id).vin ? [['vin', 'VIN от справката']] : [])], r, async o => {
-    const c = car(id); c.due ||= {}; c.due[k] = o.date; (c.chk ||= {})[k] = today();
+    const c = car(id); c.due ||= {}; c.due[k] = o.date; (c.chk ||= {})[k] = today(); (c.how ||= {})[k] = r.how || 'reg';
     if (o.vin) { c.vin = normVin(o.vin); c.make ||= vinInfo(c.vin).make; }
     await save(); toast('Записано. Ще ти напомня навреме.');
   });
@@ -119,10 +119,22 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && db
 /* ---------- Бързи проверки: преглед, застраховка, винетка, глоби ---------- */
 Object.assign(IC, { shield: 'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5', fine: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3', road: 'M8 3 4 21M16 3l4 18M12 5v3M12 11v3M12 17v3' });
 const FINES = 'https://e-uslugi.mvr.bg/services/obligations';
-function quickH(c) {
-  const t = (act, icn, label) => `<button class="tile" data-act="${act}" data-id="${esc(c.id)}">${ic(icn)}${label}</button>`;
-  return `<h2>Провери онлайн</h2><div class="tiles q4">${t('qIns', 'ok', 'Преглед')}${t('qGo', 'shield', 'Застраховка')}${t('qVig', 'road', 'Винетка')}${t('fines', 'fine', 'Глоби')}</div>`;
+const DSRC = { bgtoll: 'BGToll', reg: 'официален регистър', doc: 'снимка на документа', hand: 'въведено на ръка', evin: 'справка по VIN' };
+const leftT = d => { const n = days(d); return n < 0 ? 'изтекла' : n === 0 ? 'изтича днес' : n === 1 ? 'остава 1 ден' : `остават ${n} дни`; };
+// Какво знаем за винетка, застраховка и преглед – показва се направо върху бутоните.
+function qInfo(c, k) {
+  const to = c.due?.[k], v = k === 'vignette' ? c.vig : null;
+  if (!isDate(to)) return v?.s === 'exempt' ? { cls: 'ok', h: '<b class="lt">Освободена</b>' } : v?.s === 'none' ? { cls: 'bad', h: '<b class="lt">Няма валидна</b>' } : { cls: '', h: 'Няма данни<br>натисни за проверка' };
+  const n = days(to), src = k === 'vignette' && v?.s === 'ok' && v.to === to ? 'BGToll' : c.demo ? 'пример' : c.how?.[k] ? DSRC[c.how[k]] : '';
+  const from = k === 'vignette' && v?.to === to && isDate(v.from) ? 'от ' + fd(v.from) + ' ' : '';
+  return { cls: n < 0 ? 'bad' : n <= 30 ? 'warn' : 'ok', h: `${from}до ${fd(to)}<br><b class="lt">${leftT(to)}</b>${src ? '<br>' + src : ''}` };
 }
+function quickH(c) {
+  const t = (act, icn, label, i) => `<button class="tile" data-act="${act}" data-id="${esc(c.id)}">${ic(icn)}<span>${label}<small class="qs ${i.cls}">${i.h}</small></span></button>`;
+  return `<h2>Провери онлайн</h2><div class="tiles q4">${t('qIns', 'ok', 'Преглед', qInfo(c, 'inspection'))}${t('qGo', 'shield', 'Застраховка', qInfo(c, 'go'))}${t('qVig', 'road', 'Винетка', qInfo(c, 'vignette'))}${t('fines', 'fine', 'Глоби', { cls: '', h: 'портал на МВР' })}</div>`;
+}
+// Записаните данни най-горе в прозореца за справка.
+const savedH = (c, k) => { const i = qInfo(c, k); return `<div class="card qs ${i.cls}" style="margin-bottom:12px"><b>Записано в приложението</b><br>${i.h}${c.chk?.[k] ? '<br>записано на ' + fd(c.chk[k]) : ''}</div>`; };
 const needPlate = id => { const c = car(id); if (c?.plate) return c; toast('Първо добави регистрационния номер.'); A.carEdit(id); return null; };
 A.qIns = id => needPlate(id) && A.reg(id, 'inspection');
 A.qGo = id => needPlate(id) && A.reg(id, 'go');

@@ -175,7 +175,7 @@ A.carEdit = id => {
     if (!o.name && !o.make && !o.plate) { toast('Въведи име, марка или номер.'); return false; }
     const ph = c.photo || '';
     const np = normPlate(o.plate), old = c.plate, n = { ...c, ...o, photo: ph, plate: normPlate(o.plate), vin: normVin(o.vin), kmDate: o.km !== c.km ? today() : c.kmDate };
-    if (id && np !== old) { n.vig = null; n.chk = {}; n.inst = {}; n.demo = false; n.due = { ...n.due, vignette: '', go: '', inspection: '' }; }
+    if (id && np !== old) { n.vig = null; n.chk = {}; n.how = {}; n.inst = {}; n.demo = false; n.due = { ...n.due, vignette: '', go: '', inspection: '' }; }
     if (id) Object.assign(c, n); else { n.id = uid(); n.due = {}; n.oil = { everyKm: 10000, everyMonths: 12 }; S.cars.push(n); location.hash = '#/car/' + n.id; navigator.storage?.persist?.(); }
     await save();
   });
