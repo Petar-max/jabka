@@ -2,7 +2,8 @@
 /* ---- добавяне само по номер и справки ---- */
 const REG = {
   inspection: { name: 'Технически преглед', who: 'ИА „Автомобилна администрация“', url: LINKS.inspection[1], how: 'Постави номера, въведи кода от картинката и натисни „Провери“.' },
-  go: { name: 'Гражданска отговорност', who: 'Гаранционен фонд', url: LINKS.go[1], how: 'Постави номера, потвърди, че не си робот, и натисни „Натисни за проверка“.' }
+  go: { name: 'Гражданска отговорност', who: 'Гаранционен фонд', url: LINKS.go[1], how: 'Постави номера, потвърди, че не си робот, и натисни „Натисни за проверка“.' },
+  vignette: { name: 'Винетка', who: 'BGToll', url: 'https://check.bgtoll.bg/#/', how: 'Постави номера и натисни „Проверка“.' }
 };
 /* BGToll: единственият от трите регистъра без код за сигурност */
 async function vignette(plate) {
@@ -125,7 +126,25 @@ function quickH(c) {
 const needPlate = id => { const c = car(id); if (c?.plate) return c; toast('Първо добави регистрационния номер.'); A.carEdit(id); return null; };
 A.qIns = id => needPlate(id) && A.reg(id, 'inspection');
 A.qGo = id => needPlate(id) && A.reg(id, 'go');
-A.qVig = async id => { const c = needPlate(id); if (!c) return; if (c.demo) return toast('Това е примерна кола. Провери с твоята.'); await A.vig(id); };
+// Винетка: проверява веднага в BGToll, показва резултата и дава бутон към официалната страница.
+A.qVig = async id => {
+  const c = needPlate(id); if (!c) return;
+  show(`<h2 style="margin-top:0">Винетка</h2><p style="text-align:center">${plateH(c.plate)}</p><div class="card" id="vigRes" role="status">Проверявам в BGToll…</div>
+  <div class="acts"><button data-act="vigOpen" data-id="${esc(id)}">Отвори в BGToll</button>${btn('vigSet', 'Промени датата', id)}${btn('close', 'Затвори')}</div>
+  <p class="mut">Проверката е в официалната система BGToll. При „Отвори в BGToll“ номерът се копира – постави го, ако не е попълнен.</p>`);
+  let h;
+  try {
+    const r = c.demo ? await vignette(c.plate) : await syncVignette(id);
+    h = !r ? 'Номерът се смени по време на проверката. Опитай пак.'
+      : r.s === 'ok' ? `<b style="color:var(--green)">Има валидна винетка</b><br>${r.from ? 'от ' + fd(r.from) + ' ' : ''}до <b>${fd(r.to)}</b>${c.demo ? '' : `<br><span class="mut">${car(id)?.due?.vignette === r.to ? 'Датата е записана.' : 'В приложението остава твоята по-късна дата ' + fd(car(id)?.due?.vignette) + ' Смени я от „Промени датата“, ако е грешна.'}</span>`}`
+      : r.s === 'exempt' ? 'Колата е освободена от винетка.'
+      : r.s === 'inactive' ? `<b style="color:var(--amber)">Винетката е неактивна</b>${r.to ? '<br>до ' + fd(r.to) : ''}`
+      : '<b style="color:var(--red)">Няма валидна винетка за този номер.</b><br>Ако току-що си купил, провери пак след малко.';
+    if (!c.demo) render(true);
+  } catch { h = 'BGToll не отговаря в момента. Натисни „Отвори в BGToll“.'; }
+  const box = dlg.open && $('#vigRes', dlg); if (box) box.innerHTML = h;
+};
+A.vigOpen = async id => { const w = navigator.clipboard?.writeText(car(id).plate); window.open(REG.vignette.url, '_blank', 'noopener,noreferrer'); try { await w; } catch { } };
 A.fines = id => {
   const c = needPlate(id); if (!c) return;
   show(`<h2 style="margin-top:0">Глоби</h2><p>Проверката е в портала на МВР. Освен номера там се иска и твоето <b>ЕГН</b> – въвеждаш го само на сайта на МВР, приложението не го пази.</p>
