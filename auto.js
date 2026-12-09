@@ -234,7 +234,7 @@ const zoneTop = () => `<a class="tile zonetop" href="#/zone">${ic('park')}<span>
 function checksH(c) {
   const casco = `<div class="row"><div><b>Каско</b><span class="mut">${isDate(c.due?.casco) ? 'до ' + fd(c.due.casco) + ', ' + leftT(c.due.casco) : 'няма дата'}</span></div><div class="acts" style="margin:0">${btn('doc', isDate(c.due?.casco) ? 'Обнови' : 'Снимай документ', c.id, 'sec', 'casco')}</div></div>`;
   const t = c.taxCalc, tax = `<div class="row"><div><b>Данък</b><span class="mut">${isDate(c.due?.tax) ? 'плащане до ' + fd(c.due.tax) + ', ' + leftT(c.due.tax) : 'няма дата'}${t ? `<br>изчислен: <b>${eur(t.sum)}</b> на година, ${eur(t.sum * 0.95)} при плащане до 30 април` : ''}</span></div><div class="acts" style="margin:0">${t && t.sum > 0 ? btn('taxPay', 'Плати', c.id) : ''}${btn('taxCalc', t ? 'Преизчисли' : 'Изчисли', c.id, t ? 'sec' : '')}${btn('taxSet', isDate(c.due?.tax) ? 'Срок' : 'Добави срок', c.id, 'sec')}</div></div>`;
-  return `<h2>Намери и купи</h2>${casco}${tax}<div class="tiles buy2"><button class="tile" data-act="buyIns" data-id="${esc(c.id)}">${ic('shield')}<span>Купи застраховка<small>Гражданска отговорност</small></span></button><button class="tile" data-act="buyVig" data-id="${esc(c.id)}">${ic('road')}<span>Купи винетка<small>официално от BGToll</small></span></button></div>`;
+  return `<h2>Намери и купи</h2>${casco}${tax}<div class="tiles buy2"><button class="tile" data-act="buyIns" data-id="${esc(c.id)}">${ic('shield')}<span>Купи застраховка<small>Гражданска отговорност</small></span></button><button class="tile" data-act="buyVig" data-id="${esc(c.id)}">${ic('road')}<span>Купи винетка<small>официално от BGToll</small></span></button><button class="tile" data-act="buyTyres" data-id="${esc(c.id)}">${ic('tyre')}<span>Купи гуми<small>${esc(c.tyre?.size || 'по твоя размер')}</small></span></button><button class="tile" data-act="buyBatt" data-id="${esc(c.id)}">${ic('bolt')}<span>Купи акумулатор<small>${battRec(c) ? battRec(c).ah + ' Ah препоръчан' : 'по избор'}</small></span></button></div>`;
 }
 /* Данък МПС = kW × ставка на общината × коефициент за възраст × екологичен коефициент. Електромобилите са освободени.
    Ставки 2026 г. в евро по общински наредби (София, Пловдив, Варна, Бургас, Русе, Стара Загора). */
@@ -291,3 +291,42 @@ A.taxPaid = id => {
     await save(); toast('Записано. Следващото напомняне е за 30 април ' + (+o.date.slice(0, 4) + 1) + ' г.');
   }, '<p class="mut">Плащането се записва в историята, а срокът се мести за догодина.</p>');
 };
+/* ---- Купи гуми и акумулатор: размерът е твоят или по избор; търсене по цена и магазини наблизо ---- */
+const shopQ = q => [['eMAG', `https://www.emag.bg/search/${encodeURIComponent(q)}`], ['Pazaruvaj – най-ниски цени', `https://www.pazaruvaj.com/CategorySearch.php?st=${encodeURIComponent(q)}`], ['Google Пазаруване', `https://www.google.com/search?tbm=shop&q=${encodeURIComponent(q)}`]];
+async function nearShops(el, kind, q) {
+  el.innerHTML = '<p class="mut">Търся най-близките…</p>';
+  try {
+    const P = pos(), L = kind ? (await places(kind, P)).slice(0, 5) : [];
+    el.innerHTML = `<p class="mut" style="margin:0 0 6px">${mapPos ? 'Около теб' : 'Около ' + esc(nearCity(P))}${mapPos ? '' : ` · ${btn('shopLocate', 'Близо до мен', '', 'sec')}`}</p>${L.map(x => `<div class="row"><div><b>${esc(x.name)}</b><span class="mut">${x.km.toFixed(1).replace('.', ',')} км${esc([x.addr, x.hours].filter(Boolean).map(t => ', ' + t).join(''))}</span></div>${tel(x.phone) ? `<a class="btn" href="tel:${tel(x.phone)}">Обади се</a>` : ''}${ext(['Маршрут', gdir(x.la, x.lo)])}</div>`).join('')}<div class="acts">${ext(['Всички магазини на картата', gmap(q, P)], '')}</div><p class="mut">Наличността и цената провери по телефона – обади се, преди да тръгнеш.</p>`;
+  } catch (e) { el.innerHTML = `<p class="note">${esc(e.message)}</p>`; }
+}
+A.shopLocate = async () => { try { mapPos = await locate(); const n = $('#near', dlg); if (n) nearShops(n, n.dataset.kind, n.dataset.q); } catch (e) { toast(e.message); } };
+A.buyTyres = id => {
+  const c = car(id), W = wheelInfo(c), uq = a => a.filter((x, i) => x && a.indexOf(x) === i);
+  const T = uq([c.tyre?.size, ...W.flatMap(v => v.t), ...(tyreInfo(c) || []).flatMap(v => v.t)]);
+  form('Купи гуми', [['size', 'Размер', 'text', { req: 1, half: 1 }], ['season', 'Сезон', 'select', { half: 1, opts: { 'летни': 'Летни', 'зимни': 'Зимни', 'всесезонни': 'Всесезонни' } }]], { size: T[0] || '', season: [10, 11, 0, 1, 2].includes(new Date().getMonth()) ? 'зимни' : 'летни' }, async () => false,
+    `${T.length ? `<p class="mut" style="margin:0">${c.tyre?.size ? 'Твоят размер и препоръчаните' : 'Препоръчани за колата'} – натисни, за да избереш:</p><div class="tchips" style="margin:6px 0 10px">${T.slice(0, 6).map(x => `<button type="button" class="tchip" data-sz="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : '<p class="mut">Размерът е на гумата или на стикера на шофьорската врата, например 205/55 R16.</p>'}<h3 style="margin:8px 0">По цена</h3><div class="ins" id="buyBy"></div><h3 style="margin:8px 0">Гумаджии наблизо</h3><div id="near" data-kind="tyres"></div>`);
+  const f = $('form', dlg); $('.acts button', f).remove();
+  const upd = () => { const s = f.elements.size.value.trim().toUpperCase().replace(/\s*Z?R\s*/, ' R'), q = `${s} ${f.elements.season.value} гуми`; $('#buyBy', dlg).innerHTML = s ? shopQ(q).map(x => ext(x)).join('') : ''; const n = $('#near', dlg); n.dataset.q = `гуми ${s}`; if (!n.dataset.done) { n.dataset.done = 1; nearShops(n, 'tyres', n.dataset.q); } };
+  f.querySelectorAll('[data-sz]').forEach(b => b.onclick = () => { f.elements.size.value = b.dataset.sz; upd(); });
+  f.addEventListener('input', upd); f.addEventListener('change', upd); upd();
+};
+/* Акумулатор: обичайният за класа на колата, горивото и годината; при Старт-Стоп EFB или AGM. */
+const BATCLS = { s: 'Polo,Fabia,Ibiza,Corsa,Fiesta,Clio,206,207,208,C3,Yaris,i10,i20,Picanto,Rio,Panda,500,Punto,Swift,Micra,Logan,Sandero,Jazz,Up,Citigo,Aygo,Twingo,Clubman,Cooper,One,Adam,Agila,Ka,Spark,Matiz,Aveo,Kalos,107,108,C1,ForTwo,ForFour,Mii,Spring,Celerio,Alto,Ignis,Space Star,Colt,2', c: 'Golf,Octavia,Leon,A3,Astra,Focus,Megane,307,308,C4,Corolla,Auris,i30,Ceed,Civic,3,1 серия,A,B,Qashqai,Juke,Captur,Duster,Jetta,Scala,Rapid,Kamiq,Arona,T-Roc,T-Cross,Q2,Q3,Kuga,C-HR,ASX,Vitara,Stonic,Kona,Niro,XCeed,CLA,GLA,2 серия,X1,X2,Mokka,Crossland,2008,C3 Aircross,Jogger,Puma,Tipo,Bravo,Stilo,Golf Plus,Touran,Caddy,Berlingo,Partner,Kangoo,Doblo', l: 'Passat,Superb,A4,A5,A6,3 серия,4 серия,5 серия,C,E,Mondeo,Insignia,Avensis,6,Kodiaq,Karoq,Tiguan,Sportage,Tucson,RAV4,X3,X4,Q5,XC60,CR-V,CX-5,Outlander,X-Trail,Laguna,Talisman,Espace,508,407,3008,5008,C5,Arteon,CC,Sharan,Alhambra,Galaxy,S-Max,Santa Fe,Sorento,Forester,Outback,V60,S60,V70,XC40,GLC,GLK,Vectra,Signum,Zafira,Kadjar,Koleos', x: 'Touareg,Q7,Q8,X5,X6,X7,GLE,ML,GL,GLS,XC90,Land Cruiser,Transporter,Multivan,Vito,Viano,Sprinter,Transit,Crafter,Master,Ducato,Jumper,Boxer,Hilux,L200,Navara,Ranger,Amarok,Range Rover,Discovery,Defender,Cayenne,S,7 серия,A8,G,Grand Cherokee,Pajero' };
+function battRec(c) {
+  if (/Електр/.test(c.fuel || '')) return null;
+  const m = String(c.model || '').trim().toLowerCase(), cls = Object.keys(BATCLS).find(k => BATCLS[k].split(',').some(x => x.toLowerCase() === m)) || 'c', dz = /Дизел/.test(c.fuel || ''), y = +c.year || 0;
+  const A = { s: [dz ? 60 : 44, dz ? 540 : 420], c: [dz ? 74 : 60, dz ? 680 : 540], l: [dz ? 80 : 74, dz ? 760 : 680], x: [95, 850] }[cls];
+  const prem = ['BMW', 'Mercedes-Benz', 'Audi', 'Volvo', 'Land Rover', 'Jaguar', 'Porsche', 'Mini'].includes(carMake(c.make)), ss = y >= 2012 || /Хибрид/.test(c.fuel || '');
+  const asia = ['Toyota', 'Lexus', 'Honda', 'Hyundai', 'Kia', 'Mazda', 'Nissan', 'Mitsubishi', 'Suzuki', 'Subaru'].includes(carMake(c.make));
+  return { ah: A[0], en: A[1], t: ss ? (prem || cls === 'x' ? 'AGM' : 'EFB') : 'стандартен', asia };
+}
+A.buyBatt = id => {
+  const c = car(id), r = battRec(c) || { ah: 60, en: 540, t: 'стандартен' };
+  form('Купи акумулатор', [['ah', 'Капацитет', 'select', { half: 1, opts: Object.fromEntries([44, 52, 60, 64, 70, 74, 80, 90, 95, 100].map(x => [x, x + ' Ah'])) }], ['t', 'Вид', 'select', { half: 1, opts: { 'стандартен': 'Стандартен', 'EFB': 'EFB (Старт-Стоп)', 'AGM': 'AGM (Старт-Стоп)' } }]], { ah: String(r.ah), t: r.t }, async () => false,
+    `${battRec(c) ? `<div class="note green" style="margin-top:0"><b>Препоръчан: ${r.ah} Ah, ${r.en} A${r.t !== 'стандартен' ? ', ' + r.t : ''}</b><br><span class="mut">Обичайно за ${esc([c.make, c.model].filter(Boolean).join(' ') || 'колата')}${c.year ? ' ' + c.year : ''}${c.fuel ? ', ' + esc(c.fuel.toLowerCase()) : ''}. ${r.t === 'стандартен' ? '' : 'Колата вероятно е със Старт-Стоп – не слагай обикновен акумулатор. '}${r.asia ? 'При японски и корейски коли полюсите често са тънки (JIS) – провери. ' : 'Обикновено плюсът е вдясно. '}Сравни с етикета на стария акумулатор: Ah, A (EN) и размер.</span></div>` : ''}<h3 style="margin:8px 0">По цена</h3><div class="ins" id="buyBy"></div><h3 style="margin:8px 0">Магазини наблизо</h3><div id="near"></div>`);
+  const f = $('form', dlg); $('.acts button', f).remove();
+  const upd = () => { const q = `акумулатор ${f.elements.ah.value}Ah${f.elements.t.value === 'стандартен' ? ' ' + ({ 44: 420, 52: 470, 60: 540, 64: 610, 70: 640, 74: 680, 80: 740, 90: 800, 95: 800, 100: 830 }[f.elements.ah.value] || '') + 'A' : ' ' + f.elements.t.value}`; $('#buyBy', dlg).innerHTML = shopQ(q).map(x => ext(x)).join(''); const n = $('#near', dlg); n.dataset.q = 'акумулатори'; if (!n.dataset.done) { n.dataset.done = 1; nearShops(n, '', 'акумулатори'); } };
+  f.addEventListener('change', upd); upd();
+};
+Object.assign(IC, { tyre: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 3v5M12 16v5M3 12h5M16 12h5', bolt: 'M5 7h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM7 7V5h3v2M14 7V5h3v2M8 13h3M15.500 11.500v3M14 13h3' });
