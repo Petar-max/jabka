@@ -233,7 +233,7 @@ const zoneTop = () => `<a class="tile zonetop" href="#/zone">${ic('park')}<span>
 /* ---- Намери и купи: само Каско и Данък, плюс покупка на застраховка и винетка ---- */
 function checksH(c) {
   const casco = `<div class="row"><div><b>Каско</b><span class="mut">${isDate(c.due?.casco) ? 'до ' + fd(c.due.casco) + ', ' + leftT(c.due.casco) : 'няма дата'}</span></div><div class="acts" style="margin:0">${btn('doc', isDate(c.due?.casco) ? 'Обнови' : 'Снимай документ', c.id, 'sec', 'casco')}</div></div>`;
-  const t = c.taxCalc, tax = `<div class="row"><div><b>Данък</b><span class="mut">${isDate(c.due?.tax) ? 'плащане до ' + fd(c.due.tax) + ', ' + leftT(c.due.tax) : 'няма дата'}${t ? `<br>изчислен: <b>${eur(t.sum)}</b> на година, ${eur(t.sum * 0.95)} при плащане до 30 април` : ''}</span></div><div class="acts" style="margin:0">${btn('taxCalc', t ? 'Преизчисли' : 'Изчисли', c.id)}${btn('taxSet', isDate(c.due?.tax) ? 'Срок' : 'Добави срок', c.id, 'sec')}</div></div>`;
+  const t = c.taxCalc, tax = `<div class="row"><div><b>Данък</b><span class="mut">${isDate(c.due?.tax) ? 'плащане до ' + fd(c.due.tax) + ', ' + leftT(c.due.tax) : 'няма дата'}${t ? `<br>изчислен: <b>${eur(t.sum)}</b> на година, ${eur(t.sum * 0.95)} при плащане до 30 април` : ''}</span></div><div class="acts" style="margin:0">${t && t.sum > 0 ? btn('taxPay', 'Плати', c.id) : ''}${btn('taxCalc', t ? 'Преизчисли' : 'Изчисли', c.id, t ? 'sec' : '')}${btn('taxSet', isDate(c.due?.tax) ? 'Срок' : 'Добави срок', c.id, 'sec')}</div></div>`;
   return `<h2>Намери и купи</h2>${casco}${tax}<div class="tiles buy2"><button class="tile" data-act="buyIns" data-id="${esc(c.id)}">${ic('shield')}<span>Купи застраховка<small>Гражданска отговорност</small></span></button><button class="tile" data-act="buyVig" data-id="${esc(c.id)}">${ic('road')}<span>Купи винетка<small>официално от BGToll</small></span></button></div>`;
 }
 /* Данък МПС = kW × ставка на общината × коефициент за възраст × екологичен коефициент. Електромобилите са освободени.
@@ -274,3 +274,20 @@ A.buyIns = id => { const c = car(id); navigator.clipboard?.writeText(c.plate || 
   show(`<h2 style="margin-top:0">Купи „Гражданска отговорност“</h2><p>Избери застраховател – отваря се неговият сайт, където сключваш полицата онлайн. ${c.plate ? 'Номерът ' + plateH(c.plate) + ' е копиран.' : ''}</p><div class="ins">${INSURERS.map(([n, u]) => `<a class="btn sec" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(n)}</a>`).join('')}</div><p class="mut">Цената зависи от колата, възрастта ти и града – сравни 2–3 оферти. За плащането ще ти трябват талонът и данните ти. След това снимай полицата в „Застраховка“ и приложението ще ти напомня за вноските.</p><div class="acts">${btn('close', 'Затвори')}</div>`); };
 A.buyVig = id => { const c = car(id); navigator.clipboard?.writeText(c.plate || '').catch(() => { });
   show(`<h2 style="margin-top:0">Купи винетка</h2><p>Купувай само от официалния оператор BGToll – така няма надценка.</p><div class="acts">${ext(['Купи онлайн в BGToll', 'https://web.bgtoll.bg/'], '')}${ext(['Приложение BG TOLL', 'https://www.bgtoll.bg/'])}</div><p class="mut">${c.plate ? 'Номерът е копиран – постави го на сайта. ' : ''}Може и на каса: бензиностанции и пунктовете на BGToll. Има еднодневна, уикенд, седмична, месечна, тримесечна и годишна винетка. След покупката натисни „Винетка“ в „Провери онлайн“ – датата се взима сама.</p><div class="acts">${btn('close', 'Затвори')}</div>`); };
+/* Плащане на данъка: само през официални места. ЕГН се въвежда там, приложението не го пази. */
+A.taxPay = id => {
+  const c = car(id), t = c.taxCalc || {}, y = new Date().getFullYear(), disc = today() <= `${y}-04-30`;
+  show(`<h2 style="margin-top:0">Плати данъка</h2>${t.sum ? `<div class="note green" style="margin-top:0"><b style="font-size:22px">${eur(disc ? t.sum * 0.95 : t.sum)}</b>${disc ? ` с 5% отстъпка до 30 април (без отстъпка ${eur(t.sum)})` : ' за годината'}<br><span class="mut">Изчислено за община ${esc(t.city || '')}. Точната сума виждаш при плащането.</span></div>` : ''}
+  <div class="ins">${ext(['egov.bg – провери и плати', 'https://egov.bg/'], '')}${ext(['ePay.bg', 'https://www.epay.bg/'])}${ext(['Сайта на общината', { 'София': 'https://www.sofia.bg/', 'Пловдив': 'https://www.plovdiv.bg/', 'Варна': 'https://www.varna.bg/' }[t.city] || 'https://egov.bg/'])}${ext(['EasyPay – в брой', 'https://www.easypay.bg/site/'])}</div>
+  <p class="mut">Най-лесно е през <b>egov.bg</b> → „Проверка на задължения“ (влизаш с електронен подпис, Evrotrust или B-Trust): виждаш точната сума за колата и плащаш с карта. Може и от онлайн банкирането си (Плащания → Местни данъци), в EasyPay или на касата на общината. ЕГН въвеждаш само на официалния сайт – приложението не го пази.</p>
+  <div class="acts">${btn('taxPaid', 'Платих го', id)}${btn('close', 'Затвори', '', 'sec')}</div>`);
+};
+A.taxPaid = id => {
+  const c = car(id), t = c.taxCalc || {}, y = new Date().getFullYear(), disc = today() <= `${y}-04-30`;
+  form('Платих данъка', [['cost', 'Платена сума, €', 'num', { half: 1 }], ['date', 'Дата', 'date', { half: 1, max: today() }]], { cost: t.sum ? Math.round((disc ? t.sum * 0.95 : t.sum) * 100) / 100 : '', date: today() }, async o => {
+    if (!isDate(o.date)) { toast('Въведи датата.'); return false; }
+    if (o.cost > 0) S.entries.push({ id: uid(), carId: id, date: o.date, km: 0, type: 'tax', title: 'Данък МПС ' + o.date.slice(0, 4), place: t.city || '', cost: o.cost, period: 12, note: '', photos: [] });
+    (c.due ||= {}).tax = `${+o.date.slice(0, 4) + 1}-04-30`;
+    await save(); toast('Записано. Следващото напомняне е за 30 април ' + (+o.date.slice(0, 4) + 1) + ' г.');
+  }, '<p class="mut">Плащането се записва в историята, а срокът се мести за догодина.</p>');
+};
