@@ -232,7 +232,7 @@ A.gearSet = id => {
 const zoneTop = () => `<a class="tile zonetop" href="#/zone">${ic('park')}<span>Синя зона<small class="qs">плати паркинг с SMS</small></span></a>`;
 /* ---- Намери и купи: само Каско и Данък, плюс покупка на застраховка и винетка ---- */
 function checksH(c) {
-  const casco = `<div class="row"><div><b>Вземи оферта каско</b><span class="mut">${isDate(c.due?.casco) ? 'до ' + fd(c.due.casco) + ', ' + leftT(c.due.casco) : 'няма дата'}</span></div><div class="acts" style="margin:0">${btn('casco', 'Оферта', c.id)}</div></div>`;
+  const casco = `<div class="row"><div><b>Вземи оферта каско</b><span class="mut">${isDate(c.due?.casco) ? 'до ' + fd(c.due.casco) + ', ' + leftT(c.due.casco) : 'няма дата'}</span></div><div class="acts" style="margin:0">${btn('casco', 'Оферта', c.id, '')}</div></div>`;
   const t = c.taxCalc, tax = `<div class="row"><div><b>Данък</b><span class="mut">${isDate(c.due?.tax) ? 'плащане до ' + fd(c.due.tax) + ', ' + leftT(c.due.tax) : 'няма дата'}${t ? `<br>изчислен: <b>${eur(t.sum)}</b> на година, ${eur(t.sum * 0.95)} при плащане до 30 април` : ''}</span></div><div class="acts" style="margin:0">${t && t.sum > 0 ? btn('taxPay', 'Плати', c.id) : ''}${btn('taxCalc', t ? 'Преизчисли' : 'Изчисли', c.id, t ? 'sec' : '')}${btn('taxSet', isDate(c.due?.tax) ? 'Срок' : 'Добави срок', c.id, 'sec')}</div></div>`;
   return `<h2>Намери и купи</h2><div class="tiles buy2"><button class="tile" data-act="buyVig" data-id="${esc(c.id)}">${ic('road')}<span>Купи винетка<small>официално от BGToll</small></span></button><button class="tile" data-act="buyIns" data-id="${esc(c.id)}">${ic('shield')}<span>Купи застраховка<small>Гражданска отговорност</small></span></button><button class="tile" data-act="buyTyres" data-id="${esc(c.id)}">${ic('tyre')}<span>Купи гуми<small>${esc(c.tyre?.size || 'по твоя размер')}</small></span></button><button class="tile" data-act="buyBatt" data-id="${esc(c.id)}">${ic('bolt')}<span>Купи акумулатор<small>${battRec(c) ? battRec(c).ah + ' Ah препоръчан' : 'по избор'}</small></span></button></div>${casco}${tax}`;
 }
@@ -348,14 +348,15 @@ A.casco = id => {
       const cn = [c.make, c.model, c.year, c.fuel].filter(Boolean).join(' ') || carName(c);
       const det = [`Кола: ${cn}`, c.vin ? `VIN: ${c.vin}` : '', c.plate ? `Рег. номер: ${c.plate}` : '', `Стойност: ${o.value} €`, o.km ? `Километри: ${o.km}` : '', `${o.cover}, ремонт ${o.service}, плащане ${o.pay}`, o.age ? `Водач: ${o.age} г., стаж ${o.exp || '?'} г., щети: ${o.claims}` : `Щети последните 3 г.: ${o.claims}`, o.contact ? `За връзка: ${o.contact}` : '', o.note].filter(Boolean).join('\n');
       const r = { id: uid(), kind: 'casco', title: 'Каско – ' + carName(c), carId: id, city: o.city, note: det, photos: await addPhotos(o.photos), offers: [], sent: [], date: today() };
-      S.requests.push(r); await save(); setTimeout(() => location.hash = '#/req/' + r.id);
+      S.requests.push(r); await save(); setTimeout(() => { location.hash = '#/req/' + r.id; setTimeout(() => A.cascoSend(r.id), 350); });
     }, `<p class="mut">Снимката на талона (двете страни) помага на застрахователя да даде точна оферта. Данните отиват само до застрахователите, които избереш. Не пиши ЕГН – застрахователят ще го поиска при сключване.</p>${isDate(c.due?.casco) ? '<p class="mut">Каско до ' + fd(c.due.casco) + '.</p>' : ''}<div class="acts">${btn('doc', isDate(c.due?.casco) ? 'Имам каско – обнови от полицата' : 'Имам каско – снимай полицата', c.id, 'sec', 'casco')}</div>`);
+  const sb = $('form', dlg).querySelector('button:not([type=button]):not([data-act])'); if (sb) sb.textContent = 'Напред: изпрати до застрахователите';
 };
 async function cascoText(r) { const u = await link('q', { id: r.id, k: 'casco', t: r.title, c: r.city, car: '', n: r.note, s: '' }); return `Здравейте! Търся оферта за каско.\n\n${r.note}\nГрад: ${r.city}\n\nМоля, изпратете оферта (годишна премия, самоучастие, вноски) тук:\n${u}\n\nБлагодаря!`; }
 function cascoSendH(r) {
   const em = CASCO_INS.filter(x => x[1]);
   return `<h2>Изпрати до застрахователите</h2><p class="mut">${r.photos?.length ? 'Писмото тръгва през „Сподели“ заедно със снимката на талона: избери пощата си (Gmail и др.), а адресите на застрахователите се копират сами – постави ги в „До“.' : 'Отваря се пощата ти с готово писмо до всички – само натискаш „Изпрати“.'} Застрахователите отговарят с оферта през линк; отвори го тук или го постави с „Постави линк с оферта“.</p>
-  <div class="acts">${btn('cascoAll', `Изпрати до всички (${em.length}) по имейл`, r.id)}${btn('cascoShare', 'Сподели по друг начин', r.id, 'sec')}</div>
+  <div class="acts">${btn('cascoAll', `Изпрати до всички (${em.length}) по имейл`, r.id, '')}${btn('cascoShare', 'Сподели по друг начин', r.id, 'sec')}</div>
   ${CASCO_INS.map(([n, e, u], i) => `<div class="row"><div><b>${esc(n)}</b><span class="mut">${e ? esc(e) : 'онлайн форма на сайта'}${r.sent?.includes('ins' + i) ? ', изпратено' : ''}</span></div>${e ? btn('cascoOne', 'Имейл', r.id, 'sec', String(i)) : btn('cascoWeb', 'Отвори сайта', r.id, 'sec', String(i))}</div>`).join('')}`;
 }
 const cascoMark = async (r, ids) => { r.sent = [...new Set([...(r.sent || []), ...ids])]; await save(); render(); };
@@ -377,3 +378,10 @@ A.cascoAll = async id => { const r = rq(id), em = CASCO_INS.map((x, i) => [x, i]
 A.cascoOne = async (id, i) => { const r = rq(id); await cascoMailOrShare(r, [CASCO_INS[+i][1]], ['ins' + i]); };
 A.cascoShare = async id => { const r = rq(id); await shareText(await cascoText(r), await cascoFiles(r)); };
 A.cascoWeb = async (id, i) => { const r = rq(id), x = CASCO_INS[+i], t = await cascoText(r); try { await navigator.clipboard.writeText(t); toast('Запитването е копирано – постави го във формата на сайта' + (r.photos?.length ? ' и прикачи снимката на талона.' : '.')); } catch { } window.open(x[2], '_blank', 'noopener,noreferrer'); await cascoMark(r, ['ins' + i]); };
+/* След попълването веднага се отваря изпращането – с ясни бутони. */
+A.cascoSend = id => {
+  const r = rq(id); if (!r) return; const n = CASCO_INS.filter(x => x[1]).length, ph = r.photos?.length;
+  show(`<h2 style="margin-top:0">Изпрати запитването</h2><p>Запитването е готово${ph ? ' заедно със снимката на талона' : ''}. Избери как да го изпратиш:</p>
+  <div class="acts" style="flex-direction:column;align-items:stretch">${btn('cascoAll', `✉ По имейл до всички ${n} застрахователя`, id, '')}${btn('cascoShare', 'Сподели – Viber, WhatsApp, Gmail…', id, 'sec')}${btn('close', 'Избери застрахователи поотделно', '', 'sec')}</div>
+  <p class="mut">${ph ? 'Със снимка писмото тръгва през „Сподели“: избери пощата си, адресите на застрахователите се копират сами – постави ги в „До“.' : 'Отваря се пощата ти с готово писмо – само натискаш „Изпрати“.'} Застрахователите отговарят с оферта през линк и тя влиза тук, подредена по цена.</p>`);
+};
