@@ -198,3 +198,4 @@ A.fines = id => {
 };
 A.finesOpen = async id => { const w = navigator.clipboard?.writeText(car(id).plate); window.open(FINES, '_blank', 'noopener,noreferrer'); try { await w; } catch { } };
 A.taxSet = id => { const c = car(id); form('Данък', [['tax', 'Срок за плащане', 'date', { req: 1 }]], { tax: c.due?.tax || '' }, async o => { if (!isDate(o.tax)) { toast('Въведи дата.'); return false; } (c.due ||= {}).tax = o.tax; await save(); toast('Записано. Ще ти напомня навреме.'); }); };
+A.tyreSet = id => { const c = car(id); form('Моите гуми', [['size', 'Размер на гумите, например 205/55 R16', 'text'], ['rim', 'Джанти, например 7Jx16 ET45', 'text']], c.tyre || {}, async o => { c.tyre = o.size || o.rim ? { size: o.size.toUpperCase().replace(/\s*R\s*/, ' R'), rim: o.rim } : undefined; await save(); }); };
