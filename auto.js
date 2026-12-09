@@ -37,7 +37,7 @@ async function syncAll() {
   if (ch && !dlg.open && /^(#\/?|#\/car\/.*)?$/.test(location.hash)) render(true);
 }
 const VIGT = { ok: 'взета автоматично от BGToll', none: 'няма намерена валидна винетка в BGToll', inactive: 'BGToll показва неактивна винетка', exempt: 'освободен от винетка по BGToll' };
-function checksH(c) {
+function checksOldH(c) {
   const ago = c.vig ? Math.floor((Date.now() - c.vig.t) / 864e5) : 0;
   const when = c.vig ? (ago < 1 ? 'проверено днес' : ago === 1 ? 'проверено вчера' : `проверено преди ${ago} дни`) : 'още не е проверено';
   const one = k => `<div class="row"><div><b>${DOC[k]}</b><span class="mut">${isDate(c.due?.[k]) ? 'до ' + fd(c.due[k]) + ', ' + leftT(c.due[k]) : 'няма дата'}${c.chk?.[k] ? `<br>${c.how?.[k] ? 'от ' + DSRC[c.how[k]] + ', ' : ''}записано ${fd(c.chk[k])}` : ''}${k === 'go' && instSum(c) ? '<br>' + instSum(c) : ''}</span></div><div class="acts" style="margin:0">${btn('doc', isDate(c.due?.[k]) ? 'Обнови' : 'Снимай документ', c.id, isDate(c.due?.[k]) || k === 'casco' ? 'sec' : '', k)}${k === 'go' && isDate(c.due?.go) ? btn('inst', 'Вноски', c.id, 'sec', 'go') : ''}</div></div>`;
@@ -155,7 +155,7 @@ function quickH(c) {
   return `<h2>Провери онлайн</h2><div class="tiles q4">${t('qIns', 'ok', 'Преглед', qInfo(c, 'inspection'))}${t('qGo', 'shield', 'Застраховка', qInfo(c, 'go'))}${t('qVig', 'road', 'Винетка', qInfo(c, 'vignette'))}${t('fines', 'fine', 'Глоби', { cls: '', h: 'портал на МВР' })}</div>`;
 }
 // Записаните данни най-горе в прозореца за справка.
-const savedH = (c, k) => { const i = qInfo(c, k), s = k === 'go' ? instSum(c) : ''; return `<div class="card qs ${i.cls}" style="margin-bottom:12px"><b>Записано в приложението</b><br>${i.h}${c.chk?.[k] ? '<br>записано на ' + fd(c.chk[k]) : ''}${s ? '<br>' + s : ''}${k === 'go' && isDate(c.due?.go) ? `<div class="acts" style="margin:8px 0 0">${btn('inst', 'Вноски', c.id, 'sec', 'go')}</div>` : ''}</div>`; };
+const savedH = (c, k) => { const i = qInfo(c, k), s = k === 'go' ? instSum(c) : ''; return `<div class="card qs ${i.cls}" style="margin-bottom:12px"><b>Записано в приложението</b><br>${i.h}${c.chk?.[k] ? '<br>записано на ' + fd(c.chk[k]) : ''}${s ? '<br>' + s : ''}${k === 'go' ? `<div class="acts" style="margin:8px 0 0">${btn('doc', isDate(c.due?.go) ? 'Обнови от полицата' : 'Снимай полицата', c.id, 'sec', 'go')}${isDate(c.due?.go) ? btn('inst', 'Вноски', c.id, 'sec', 'go') : ''}</div>` : ''}</div>`; };
 const needPlate = id => { const c = car(id); if (c?.plate) return c; toast('Първо добави регистрационния номер.'); A.carEdit(id); return null; };
 // Преглед: валидност + пунктове наблизо (като картата за гумаджии)
 A.qIns = id => { location.hash = '#/gtp/' + id; };
@@ -230,3 +230,47 @@ A.gearSet = id => {
 };
 /* Синя зона най-горе на колата, със синя икона P. */
 const zoneTop = () => `<a class="tile zonetop" href="#/zone">${ic('park')}<span>Синя зона<small class="qs">плати паркинг с SMS</small></span></a>`;
+/* ---- Документи и справки: само Каско и Данък, плюс покупка на застраховка и винетка ---- */
+function checksH(c) {
+  const casco = `<div class="row"><div><b>Каско</b><span class="mut">${isDate(c.due?.casco) ? 'до ' + fd(c.due.casco) + ', ' + leftT(c.due.casco) : 'няма дата'}</span></div><div class="acts" style="margin:0">${btn('doc', isDate(c.due?.casco) ? 'Обнови' : 'Снимай документ', c.id, 'sec', 'casco')}</div></div>`;
+  const t = c.taxCalc, tax = `<div class="row"><div><b>Данък</b><span class="mut">${isDate(c.due?.tax) ? 'плащане до ' + fd(c.due.tax) + ', ' + leftT(c.due.tax) : 'няма дата'}${t ? `<br>изчислен: <b>${eur(t.sum)}</b> на година, ${eur(t.sum * 0.95)} при плащане до 30 април` : ''}</span></div><div class="acts" style="margin:0">${btn('taxCalc', t ? 'Преизчисли' : 'Изчисли', c.id)}${btn('taxSet', isDate(c.due?.tax) ? 'Срок' : 'Добави срок', c.id, 'sec')}</div></div>`;
+  return `<h2>Документи и справки</h2>${casco}${tax}<div class="tiles buy2"><button class="tile" data-act="buyIns" data-id="${esc(c.id)}">${ic('shield')}<span>Купи застраховка<small>Гражданска отговорност</small></span></button><button class="tile" data-act="buyVig" data-id="${esc(c.id)}">${ic('road')}<span>Купи винетка<small>официално от BGToll</small></span></button></div>`;
+}
+/* Данък МПС = kW × ставка на общината × коефициент за възраст × екологичен коефициент. Електромобилите са освободени.
+   Ставки 2026 г. в евро по общински наредби (София, Пловдив, Варна, Бургас, Русе, Стара Загора). */
+const TAXB = [55, 74, 110, 150, 245], TAXC = {
+  'София': [[0.17, 0.28, 0.62, 0.73, 0.94, 1.24], [1.4, 1.1, 1, 0.6, 0.4]],
+  'Пловдив': [[0.28, 0.39, 0.83, 0.97, 0.97, 1.07], [1.1, 1, 0.9, 0.75, 0.55]],
+  'Варна': [[0.49, 0.65, 0.8, 0.9, 0.97, 1.07], [1.1, 1, 0.8, 0.6, 0.4]],
+  'Бургас': [[0.17, 0.28, 0.84, 0.94, 1.23, 1.61], [1.2, 1.1, 0.9, 0.6, 0.4]],
+  'Русе': [[0.2, 0.33, 0.64, 0.74, 0.87, 1.12], [1.32, 1.1, 0.88, 0.63, 0.42]],
+  'Стара Загора': [[0.26, 0.36, 0.77, 0.87, 0.9, 1.1], [1.1, 1, 0.9, 0.7, 0.5]]
+};
+const EUROS = { 0: 'Без, Евро 1 или Евро 2', 3: 'Евро 3', 4: 'Евро 4', 5: 'Евро 5', 6: 'Евро 6 / EEV' };
+const ageK = y => { const a = new Date().getFullYear() - y + 1; return a <= 5 ? 2.3 : a <= 10 ? 1.5 : a <= 15 ? 1.3 : a <= 20 ? 1 : 1.1; };
+function taxCalc(o) {
+  if (/Електр/.test(o.fuel || '')) return { sum: 0, ev: 1 };
+  const kw = +o.kw, T = TAXC[o.city] || [o.rates, o.eco]; if (!(kw > 0) || !o.year || !T[0]) return null;
+  const b = TAXB.findIndex(x => kw <= x), rate = T[0][b < 0 ? 5 : b], e = T[1][{ 0: 0, 3: 1, 4: 2, 5: 3, 6: 4 }[o.euro] ?? 0], k = ageK(+o.year);
+  return { sum: Math.round(kw * rate * k * e * 100) / 100, rate, k, e };
+}
+A.taxCalc = id => {
+  const c = car(id), city = TAXC[c.taxCalc?.city] ? c.taxCalc.city : TAXC[S.settings.city] ? S.settings.city : 'София';
+  form('Изчисли данъка', [['city', 'Община', 'select', { half: 1, opts: Object.fromEntries(Object.keys(TAXC).map(k => [k, k])) }], ['year', 'Година на производство', 'num', { half: 1 }], ['kw', 'Мощност', 'num', { half: 1 }], ['unit', 'в', 'select', { half: 1, opts: { kw: 'kW (киловата)', hp: 'к.с. (конски сили)' } }], ['euro', 'Екологична категория', 'select', { opts: EUROS }]],
+    { city, year: c.year || '', kw: c.kw || '', unit: 'kw', euro: String(c.euro ?? (c.year >= 2015 ? 6 : c.year >= 2011 ? 5 : c.year >= 2006 ? 4 : c.year >= 2001 ? 3 : 0)) }, async v => {
+      const kw = v.unit === 'hp' ? Math.round(v.kw * 0.7355 * 10) / 10 : v.kw, r = taxCalc({ ...v, kw, fuel: c.fuel });
+      if (!r) { toast('Попълни мощност и година.'); return false; }
+      c.kw = kw; c.euro = +v.euro; if (!c.year && v.year) c.year = +v.year;
+      c.taxCalc = { sum: r.sum, city: v.city, t: today() };
+      if (!isDate(c.due?.tax) || c.due.tax < today()) { const y = new Date().getFullYear(), d = `${y}-04-30` >= today() ? `${y}-04-30` : `${y + 1}-04-30`; (c.due ||= {}).tax = d; }
+      await save(); toast(r.ev ? 'Електромобилите не плащат данък.' : 'Данък: ' + eur(r.sum) + ' на година');
+    }, `<div id="taxRes"></div><p class="mut">Данъкът = kW × ставка на общината × коефициент за възраст × екологичен коефициент. Ставките са по наредбите на общините за 2026 г. Мощността (P, kW) е в талона, поле P.2. При плащане на цялата сума до 30 април има 5% отстъпка; иначе на две вноски до 30 юни и до 31 октомври. Точната сума е в данъчната служба на общината.</p>`);
+  const f = $('form', dlg), calc = () => { const v = Object.fromEntries(['city', 'year', 'kw', 'unit', 'euro'].map(k => [k, f.elements[k].value])); const kw = num(v.kw) * (v.unit === 'hp' ? 0.7355 : 1), r = taxCalc({ ...v, kw, fuel: c.fuel }); $('#taxRes', dlg).innerHTML = r ? `<div class="note green" style="margin-top:0">${r.ev ? '<b>Електромобил – без данък</b>' : `<b style="font-size:22px">${eur(r.sum)}</b> на година<br>${eur(r.sum * 0.95)} при плащане до 30 април<br><span class="mut">${String(Math.round(kw * 10) / 10).replace(".", ",")} kW × ${String(r.rate).replace('.', ',')} € × ${String(r.k).replace('.', ',')} (възраст) × ${String(r.e).replace('.', ',')} (еко)</span>`}</div>` : ''; };
+  f.addEventListener('input', calc); f.addEventListener('change', calc); calc();
+};
+/* Купи застраховка: онлайн от застрахователите (сайтовете им), без посредник. */
+const INSURERS = [['Булстрад', 'https://www.bulstrad.bg/'], ['ДЗИ', 'https://www.dzi.bg/'], ['Алианц', 'https://www.allianz.bg/'], ['Дженерали', 'https://www.generali.bg/'], ['Армеец', 'https://www.armeec.bg/'], ['Лев Инс', 'https://www.lev-ins.com/bg'], ['Евроинс', 'https://www.euroins.bg/'], ['Бул Инс', 'https://www.bulins.com/'], ['ОЗК', 'https://www.ozk.bg/'], ['Уника', 'https://www.uniqa.bg/']];
+A.buyIns = id => { const c = car(id); navigator.clipboard?.writeText(c.plate || '').catch(() => { });
+  show(`<h2 style="margin-top:0">Купи „Гражданска отговорност“</h2><p>Избери застраховател – отваря се неговият сайт, където сключваш полицата онлайн. ${c.plate ? 'Номерът ' + plateH(c.plate) + ' е копиран.' : ''}</p><div class="ins">${INSURERS.map(([n, u]) => `<a class="btn sec" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(n)}</a>`).join('')}</div><p class="mut">Цената зависи от колата, възрастта ти и града – сравни 2–3 оферти. За плащането ще ти трябват талонът и данните ти. След това снимай полицата в „Застраховка“ и приложението ще ти напомня за вноските.</p><div class="acts">${btn('close', 'Затвори')}</div>`); };
+A.buyVig = id => { const c = car(id); navigator.clipboard?.writeText(c.plate || '').catch(() => { });
+  show(`<h2 style="margin-top:0">Купи винетка</h2><p>Купувай само от официалния оператор BGToll – така няма надценка.</p><div class="acts">${ext(['Купи онлайн в BGToll', 'https://web.bgtoll.bg/'], '')}${ext(['Приложение BG TOLL', 'https://www.bgtoll.bg/'])}</div><p class="mut">${c.plate ? 'Номерът е копиран – постави го на сайта. ' : ''}Може и на каса: бензиностанции и пунктовете на BGToll. Има еднодневна, уикенд, седмична, месечна, тримесечна и годишна винетка. След покупката натисни „Винетка“ в „Провери онлайн“ – датата се взима сама.</p><div class="acts">${btn('close', 'Затвори')}</div>`); };
