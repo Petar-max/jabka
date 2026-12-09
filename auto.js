@@ -1,7 +1,8 @@
 'use strict';
 /* ---- добавяне само по номер и справки ---- */
 const REG = {
-  inspection: { name: 'Технически преглед', who: 'ИА „Автомобилна администрация“', url: LINKS.inspection[1], how: 'Въведи кода от картинката и натисни „Провери“.' },
+  // Globi показва данните на ИААА без код от картинка; официалният сайт остава като резервен.
+  inspection: { name: 'Технически преглед', who: 'Globi.bg (данни от ИААА)', url: 'https://globi.bg/tools/annual-technical-inspection', how: 'Натисни „Провери ГТП“.', alt: LINKS.inspection[1] },
   go: { name: 'Гражданска отговорност', who: 'Гаранционен фонд', url: LINKS.go[1], how: 'Натисни „Натисни за проверка“ и после „Провери“.' },
   vignette: { name: 'Винетка', who: 'BGToll', url: 'https://check.bgtoll.bg/#/', how: 'Натисни „Проверка“.' }
 };
@@ -74,7 +75,7 @@ A.carAdd = () => form('Добави кола', [['plate', 'Регистраци�
 /* дата от текст или снимка на екрана от официалната справка */
 function readReg(k, text) {
   const T = text.replace(/\b(20\d\d)-(\d\d)-(\d\d)\b/g, '$3.$2.$1').replace(/\s+/g, ' '), D = [...T.matchAll(/(\d{1,2})\s?[.\/-]\s?(\d{1,2})\s?[.\/-]\s?(20\d\d)/g)].map(m => ({ i: m.index, e: m.index + m[0].length, s: `${m[3]}-${pad(m[2])}-${pad(m[1])}` })).filter(x => iso(dt(x.s)) === x.s);
-  const near = D.filter(x => /(валид\S* до|изтек\S* на|крайна дата|до дата|край|до)\s*:?\s*$/i.test(T.slice(Math.max(0, x.i - 30), x.i)));
+  const near = D.filter(x => /(валид\S* до|изтек\S* на|крайна дата|до дата|край|до|преглед|изтича)\s*:?\s*$/i.test(T.slice(Math.max(0, x.i - 30), x.i)));
   const L = (near.length ? near : D).map(x => x.s).filter(s => s < addMonths(today(), 40)).sort();
   // без надпис „до“ не приемаме минала дата: тя може да е дата на справката
   const date = near.length ? L[L.length - 1] : L.filter(s => s > today()).pop();
@@ -90,7 +91,7 @@ A.reg = async (id, k) => {
   ${andr ? `<div class="note"><b>Има по-лесен начин:</b> в приложението „Жабката“ за Android номерът се попълва сам и датата се записва сама. <a href="svali/" target="_blank" rel="noopener">Свали приложението</a></div>` : ''}
   <p style="text-align:center">${plateH(c.plate)}</p>
   <ol style="padding-left:22px;line-height:1.5"><li>Натисни <b>„Копирай номера и отвори“</b>.</li><li>На сайта натисни <b>задържано в полето за номер</b> и избери <b>„Постави“</b>. ${R.how}</li><li>Когато видиш резултата, <b>направи снимка на екрана</b>${ios ? ' (страничния бутон и бутона за звук едновременно)' : ' (бутона за захранване и намаляване на звука едновременно)'}.</li><li>Върни се тук и натисни <b>„Добави снимката“</b>. Датата се намира сама.</li></ol>
-  <div class="acts"><button data-act="regOpen" data-id="${esc(id)}" data-x="${k}">Копирай номера и отвори</button></div>
+  <div class="acts"><button data-act="regOpen" data-id="${esc(id)}" data-x="${k}">Копирай номера и отвори</button></div>${R.alt ? `<p class="mut">Ако сайтът не работи, провери на <a href="${esc(R.alt)}" target="_blank" rel="noopener noreferrer">официалния сайт на ИААА</a> (там има код от картинка).</p>` : ''}
   <h2 id="regRes">Резултат</h2><div class="acts"><label class="btn" style="position:relative;margin:0">Добави снимката<input type="file" accept="image/*" id="regImg" aria-label="Добави снимката на екрана с резултата" style="position:absolute;inset:0;opacity:0"></label>${btn('regPaste', 'Постави текста', id, 'sec', k)}${btn('regDate', 'Въведи дата', id, 'sec', k)}</div><p class="mut" id="ocr">Справката е от ${R.who}. Снимката се разчита на телефона ти и не се изпраща никъде.</p><div class="acts">${btn('close', 'Затвори')}</div>`);
   $('#regImg').onchange = async e => {
     const f = e.target.files[0]; if (!f) return; const say = t => { const o = $('#ocr', dlg); if (o) o.textContent = t; };
