@@ -177,9 +177,21 @@ function tyreInfo(c) {
   const m = c.year ? all.filter(v => c.year >= v.a && c.year <= v.b) : [];
   return m.length ? m : all;
 }
+/* Фабричните джанти от отворената база ANKUSI (wheels.js), за годината на колата ±1. */
+function wheelInfo(c) {
+  if (typeof WHEELS === 'undefined') return [];
+  const k = Object.keys(WHEELS).find(x => x.toLowerCase() === `${c.make}|${c.model}`.trim().toLowerCase()); if (!k) return [];
+  const all = WHEELS[k].map(s => { const [y, p, cb, w, t] = s.split('|'), [a, b] = y.split('-').map(Number); return { a, b, p, cb, w: w ? w.split(',') : [], t: t ? t.split(',') : [] }; });
+  return c.year ? all.filter(v => c.year >= v.a - 1 && c.year <= v.b + 1) : all.slice(-3);
+}
 function tyreH(c) {
   if (!c.make && !c.model && !c.tyre) return '';
-  const L = tyreInfo(c) || [], gen = v => v.y && (L.length > 1 || !c.year) ? `<b>${v.a && v.b < 9999 ? v.a + '–' + v.b : v.a ? 'от ' + v.a : 'до ' + v.b} г.</b><br>` : '';
+  const W = wheelInfo(c), L = tyreInfo(c) || [], name = esc([c.make, c.model].filter(Boolean).join(' '));
+  const yr = (a, b) => a === b ? `${a} г.` : `${a}–${b} г.`;
+  const tyFor = y => (tyreInfo({ ...c, year: c.year || y }) || []).flatMap(v => v.t).filter((x, i, A) => A.indexOf(x) === i);
+  const body = W.length
+    ? W.map(v => { const t = v.t.length ? v.t : tyFor(v.a); return `<p style="margin:0 0 12px"><b>${yr(v.a, v.b)}</b><br>Гуми: ${t.length ? t.map(esc).join(' · ') : 'виж стикера на вратата'}<br>Джанти: ${v.w.length ? v.w.map(esc).join(' · ') : 'фабрични'}<br>Болтове ${esc(v.p)}${v.cb ? `, централен отвор ${esc(v.cb)} мм` : ''}</p>`; }).join('')
+    : L.map(v => `<p style="margin:0 0 12px">${v.y && (L.length > 1 || !c.year) ? `<b>${v.a && v.b < 9999 ? yr(v.a, v.b) : v.a ? 'от ' + v.a + ' г.' : 'до ' + v.b + ' г.'}</b><br>` : ''}Гуми: ${v.t.map(esc).join(' · ')}<br>Болтове ${esc(v.p)}, централен отвор ${esc(v.cb)} мм</p>`).join('');
   const mine = c.tyre?.size || c.tyre?.rim ? `<div class="note green" style="margin:10px 0 0"><b>Твоите гуми:</b> ${esc([c.tyre.size, c.tyre.rim].filter(Boolean).join(', '))}</div>` : '';
-  return `<h2>Гуми и джанти</h2><div class="card">${L.length ? L.map(v => `<p style="margin:0 0 10px">${gen(v)}Гуми: ${v.t.map(esc).join(' · ')}<br>Джанти: ${esc(v.p)}, централен отвор ${esc(v.cb)} мм</p>`).join('') + `<p class="mut" style="margin:0">Обичайни фабрични размери за ${esc(c.make + ' ' + c.model)}. Точният размер за твоята кола е на стикера на рамката на шофьорската врата или на капачката на резервоара.</p>` : `<p class="mut" style="margin:0">Нямам данни за ${esc([c.make, c.model].filter(Boolean).join(' ') || 'тази кола')}. Размерът е на стикера на рамката на шофьорската врата или на гумата (например 205/55 R16).</p>`}${mine}<div class="acts" style="margin-bottom:0">${btn('tyreSet', c.tyre?.size ? 'Промени моите гуми' : 'Запиши моите гуми', c.id, 'sec')}</div></div>`;
+  return `<h2>Гуми и джанти</h2><div class="card">${body ? `<p style="margin:0 0 10px"><b>Препоръчани от производителя за ${name}${c.year ? ' (' + c.year + ')' : ''}</b></p>${body}<p class="mut" style="margin:0">${W.length ? 'Джанти: <a href="https://ankusiwheels.com/wheel-fitment-dataset/" target="_blank" rel="noopener noreferrer">ANKUSI Wheel Fitment Dataset</a> (CC BY 4.0). ' : ''}При различни версии на модела провери и стикера на рамката на шофьорската врата.${c.year ? '' : ' Въведи годината на колата за по-точни размери.'}</p>` : `<p class="mut" style="margin:0">Нямам данни за ${name || 'тази кола'}. Размерът е на стикера на рамката на шофьорската врата или на гумата (например 205/55 R16).</p>`}${mine}<div class="acts" style="margin-bottom:0">${btn('tyreSet', c.tyre?.size ? 'Промени моите гуми' : 'Запиши моите гуми', c.id, 'sec')}</div></div>`;
 }
