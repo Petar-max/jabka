@@ -76,8 +76,8 @@ V.car = id => {
   const c = car(id); if (!c) return V.none();
   const D = dues(c), E = S.entries.filter(e => e.carId === id).sort((a, b) => a.date < b.date ? 1 : -1), k = costs(c), keys = Object.keys(k.cat);
   return `${stage(c)}<p class="mut" style="margin-top:8px">${esc([c.make, c.model, c.year, c.fuel].filter(Boolean).join(', '))}${c.vin ? `<br>VIN ${esc(c.vin)}` : ''}</p>
-  ${oilCard(c)}${tiles(c)}<div class="acts">${btn('due', 'Срокове и масло', id)}${btn('views', 'Снимки на колата', id)}${btn('passport', 'Паспорт за продажба', id)}${btn('carEdit', 'Редактирай', id)}</div>
-  ${renewH(c)}${quickH(c)}${vidsH(c)}${checksH(c)}<h2>Срокове</h2>${D.map(d => `<div class="row"><div><b>${esc(d.name)}</b><span class="mut">${d.date ? fd(d.date) : ''}${d.nextKm ? (d.date ? ' или ' : '') + 'при ' + kmf(d.nextKm) : ''}</span></div>${tag(d)}${d.k === 'vignette' ? btn('vigSet', 'Промени', id) : ['go', 'inspection', 'casco'].includes(d.k) ? btn('doc', 'Промени', id, 'sec', d.k) : String(d.k).startsWith('inst') ? '' : btn('due', 'Промени', id)}</div>`).join('') || '<p>Добави винетка, застраховка, преглед и масло, за да получаваш напомняния.</p>'}
+  ${oilCard(c)}${tiles(c)}<div class="acts">${btn('oilSet', 'Смяна на масло', id)}${btn('views', 'Снимки на колата', id)}${btn('passport', 'Паспорт за продажба', id)}${btn('carEdit', 'Редактирай', id)}</div>
+  ${renewH(c)}${quickH(c)}${vidsH(c)}${checksH(c)}<h2>Срокове</h2>${D.map(d => `<div class="row"><div><b>${esc(d.name)}</b><span class="mut">${d.date ? fd(d.date) : ''}${d.nextKm ? (d.date ? ' или ' : '') + 'при ' + kmf(d.nextKm) : ''}</span></div>${tag(d)}${d.k === 'vignette' ? btn('vigSet', 'Промени', id) : ['go', 'inspection', 'casco'].includes(d.k) ? btn('doc', 'Промени', id, 'sec', d.k) : String(d.k).startsWith('inst') ? '' : btn(d.k === 'oil' ? 'oilSet' : 'due', 'Промени', id)}</div>`).join('') || '<p>Добави винетка, застраховка, преглед и масло, за да получаваш напомняния.</p>'}
   <h2>Колко ми струва</h2>${k.month ? `<div class="card"><div class="tot">${eur(k.month)}</div><p>средно на месец${k.perKm ? `, <b>${eur(k.perKm)} на километър</b> при ${kmf(k.kmMonth)} месечно` : ''}</p><div class="bar" aria-hidden="true">${keys.map(t => `<i style="flex:${k.cat[t]};background:${SHADES[Object.keys(TYPES).indexOf(t)]}"></i>`).join('')}</div>${keys.map(t => `<div style="display:flex;justify-content:space-between"><span><i style="display:inline-block;width:12px;height:12px;margin-right:8px;background:${SHADES[Object.keys(TYPES).indexOf(t)]}"></i>${TYPES[t]}</span><b>${eur(k.cat[t])}</b></div>`).join('')}<p class="mut" style="margin-top:10px">Последните 12 месеца. Застраховки, данък и винетка се разпределят по срока им.${k.perKm ? '' : ' За цена на километър са нужни два километража с поне 14 дни разлика.'}</p></div>` : '<p>Добави гориво, ремонт или застраховка и ще видиш разхода на месец и на километър.</p>'}
   <h2>Сервизна история</h2>${E.map(e => `<div class="row"><div><b>${esc(e.title || TYPES[e.type])}</b><span class="mut">${esc([fd(e.date), e.km ? kmf(e.km) : '', e.place].filter(Boolean).join(', '))}${e.note ? '<br>' + esc(e.note) : ''}</span>${thumbs(e.photos)}</div><b>${e.cost ? eur(e.cost) : ''}</b>${btn('entry', 'Отвори', id, 'sec', e.id)}</div>`).join('') || '<p>Още няма записи. Снимай последната фактура и започни от нея.</p>'}
   <div class="acts">${btn('carDel', 'Изтрий колата', id, 'del')}</div>`;
@@ -185,7 +185,15 @@ A.carDel = id => confirmD(`Да изтрия ли ${carName(car(id))} заедн
   for (const p of [car(id).photo, ...Object.values(car(id).views || {})]) if (p) await rm(p);
   S.cars = S.cars.filter(c => c.id !== id); S.entries = S.entries.filter(e => e.carId !== id); await save(); location.hash = '#/';
 });
-A.due = id => { const c = car(id), o = c.oil || {}; form('Срокове и масло', [...Object.entries(DUE).map(([k, n]) => [k, n + (k === 'tax' ? ' до' : ' важи до'), 'date', { half: 1 }]), ['everyKm', 'Смяна на всеки (км)', 'num', { half: 1 }], ['everyMonths', 'или на всеки (месеца)', 'num', { half: 1 }]], { ...c.due, everyKm: o.everyKm || 10000, everyMonths: o.everyMonths || 12 }, async v => {
+// Само последната смяна на масло: при колко километра и на коя дата. Сроковете се променят от „Промени“ при всеки срок.
+A.oilSet = id => { const c = car(id), o = c.oil || {}; form('Смяна на масло', [['km', 'Сменено при (км)', 'num', { req: 1, half: 1 }], ['date', 'Сменено на дата', 'date', { req: 1, half: 1, max: today() }]], { km: o.km || '', date: o.date || '' }, async v => {
+  if (!(v.km > 0 && v.km < 2e6)) { toast('Въведи километрите при смяната.'); return false; }
+  if (!isDate(v.date) || v.date > today()) { toast('Въведи датата на смяната.'); return false; }
+  const km = Math.round(v.km); c.oil = { everyKm: 10000, everyMonths: 12, ...o, km, date: v.date };
+  if (km >= (c.km || 0)) { c.km = km; c.kmDate = v.date; }
+  await save(); toast('Записано. Следваща смяна при ' + kmf(km + c.oil.everyKm) + '.');
+}); };
+A.due = id => { const c = car(id), o = c.oil || {}; form('Срокове', [...Object.entries(DUE).map(([k, n]) => [k, n + (k === 'tax' ? ' до' : ' важи до'), 'date', { half: 1 }]), ['everyKm', 'Смяна на всеки (км)', 'num', { half: 1 }], ['everyMonths', 'или на всеки (месеца)', 'num', { half: 1 }]], { ...c.due, everyKm: o.everyKm || 10000, everyMonths: o.everyMonths || 12 }, async v => {
   c.due = Object.fromEntries(Object.keys(DUE).map(k => [k, v[k]])); c.oil = { ...o, everyKm: v.everyKm || 10000, everyMonths: Math.min(120, Math.max(1, Math.round(v.everyMonths || 12))) }; await save();
 }); };
 A.entry = (cid, eid) => {
