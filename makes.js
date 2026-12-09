@@ -184,7 +184,7 @@ function wheelInfo(c) {
   const all = WHEELS[k].map(s => { const [y, p, cb, w, t] = s.split('|'), [a, b] = y.split('-').map(Number); return { a, b, p, cb, w: w ? w.split(',') : [], t: t ? t.split(',') : [] }; });
   return c.year ? all.filter(v => c.year >= v.a - 1 && c.year <= v.b + 1) : all.slice(-3);
 }
-function tyreH(c) {
+function tyreOldH(c) {
   if (!c.make && !c.model && !c.tyre) return '';
   const W = wheelInfo(c), L = tyreInfo(c) || [], name = esc([c.make, c.model].filter(Boolean).join(' '));
   const yr = (a, b) => a === b ? `${a} г.` : `${a}–${b} г.`;
@@ -295,3 +295,21 @@ function gearCard(c) {
 }
 /* Официалните подборници на производителите на масла: точно масло, литри и масло за кутията по двигател. */
 const OILGUIDE = () => `<div class="acts" style="margin:8px 0 0">${ext(['Точно за моя двигател: LIQUI MOLY', 'https://www.liqui-moly.com/en/service/oil-guide.html'])}${ext(['Motul', 'https://www.motul.com/en-BG/lubricants'])}</div>`;
+/* Гуми и джанти – компактна карта с рисунка на колелото: броят болтове е като на джантата, размерът е на гумата. */
+function wheelSvg(size, lugs) {
+  const n = Math.max(3, Math.min(8, +lugs || 5)), R = [...Array(n)].map((_, i) => { const a = i / n * 2 * Math.PI - Math.PI / 2; return `<circle cx="${(60 + 15 * Math.cos(a)).toFixed(1)}" cy="${(60 + 15 * Math.sin(a)).toFixed(1)}" r="3.2" fill="#0d1013"/>`; }).join('');
+  const spokes = [...Array(n)].map((_, i) => `<rect x="57" y="22" width="6" height="22" rx="3" fill="#aab4bc" transform="rotate(${(i / n * 360 + 180 / n).toFixed(1)} 60 60)"/>`).join('');
+  const tread = [...Array(36)].map((_, i) => `<rect x="58.5" y="3" width="3" height="7" rx="1" fill="#2a3036" transform="rotate(${i * 10} 60 60)"/>`).join('');
+  return `<svg class="whl" viewBox="0 0 120 120" width="96" role="img" aria-label="Колело ${esc(size || '')}"><circle cx="60" cy="60" r="57" fill="#14181c"/>${tread}<circle cx="60" cy="60" r="47" fill="#1d2227"/><path id="tyt" d="M24 60a36 36 0 0 1 72 0" fill="none"/><text font-size="9" font-weight="700" fill="#cfd6db" letter-spacing="1"><textPath href="#tyt" startOffset="50%" text-anchor="middle">${esc(size || '')}</textPath></text><circle cx="60" cy="60" r="31" fill="#5b6670"/><circle cx="60" cy="60" r="28" fill="#2b3238"/>${spokes}<circle cx="60" cy="60" r="20" fill="#c9d1d7"/>${R}<circle cx="60" cy="60" r="6" fill="#0d1013"/></svg>`;
+}
+function tyreH(c) {
+  if (!c.make && !c.model && !c.tyre) return '';
+  const W = wheelInfo(c), L = tyreInfo(c) || [], uq = a => a.filter((x, i) => x && a.indexOf(x) === i);
+  const T = uq([...W.flatMap(v => v.t), ...(W.length ? W.flatMap(v => (tyreInfo({ ...c, year: c.year || v.a }) || []).flatMap(x => x.t)) : L.flatMap(v => v.t))]);
+  const last = W[W.length - 1] || null, pcd = last?.p || L[L.length - 1]?.p || '', cb = last?.cb || L[L.length - 1]?.cb || '', rim = last?.w?.[0] || '';
+  const main = c.tyre?.size || T[0] || '', lugs = (pcd.match(/^(\d+)x/) || [])[1];
+  const chips = T.filter(x => x !== main).slice(0, 4).map(x => `<span class="tchip">${esc(x)}</span>`).join('');
+  const spec = [pcd ? `<span><b>${esc(pcd.replace('x', '×'))}</b>болтове</span>` : '', cb ? `<span><b>${esc(cb)}</b>отвор, мм</span>` : '', (c.tyre?.rim || rim) ? `<span><b>${esc(c.tyre?.rim || rim)}</b>джанта</span>` : ''].join('');
+  const old = tyreOldH(c).replace(/^<h2>Гуми и джанти<\/h2><div class="card">/, '').replace(/<div class="note green"[\s\S]*$/, '').replace(/<div class="acts"[\s\S]*$/, '');
+  return `<div class="card tyres2"><div class="tyhd"><span>Гуми и джанти</span>${c.tyre?.size ? '<span class="tag green">твоите</span>' : main ? '<span class="tag">препоръчани</span>' : ''}</div><div class="tyrow">${wheelSvg(main, lugs)}<div style="min-width:0;flex:1"><div class="tybig">${main ? esc(main) : 'няма данни'}</div>${chips ? `<div class="tchips">${chips}</div>` : ''}${spec ? `<div class="tspec">${spec}</div>` : ''}</div></div><div class="tyft">${btn('tyreSet', c.tyre?.size ? 'Моите гуми' : 'Запиши моите гуми', c.id, 'sec')}<details class="flrec"><summary>Всички размери по години</summary>${old}</details></div></div>`;
+}
