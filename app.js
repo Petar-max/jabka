@@ -185,14 +185,19 @@ A.carDel = id => confirmD(`Да изтрия ли ${carName(car(id))} заедн
   for (const p of [car(id).photo, ...Object.values(car(id).views || {})]) if (p) await rm(p);
   S.cars = S.cars.filter(c => c.id !== id); S.entries = S.entries.filter(e => e.carId !== id); await save(); location.hash = '#/';
 });
-// Само последната смяна на масло: при колко километра и на коя дата. Сроковете се променят от „Промени“ при всеки срок.
-A.oilSet = id => { const c = car(id), o = c.oil || {}; form('Смяна на масло', [['km', 'Сменено при (км)', 'num', { req: 1, half: 1 }], ['date', 'Сменено на дата', 'date', { req: 1, half: 1, max: today() }]], { km: o.km || '', date: o.date || '' }, async v => {
-  if (!(v.km > 0 && v.km < 2e6)) { toast('Въведи километрите при смяната.'); return false; }
-  if (!isDate(v.date) || v.date > today()) { toast('Въведи датата на смяната.'); return false; }
-  const km = Math.round(v.km); c.oil = { everyKm: 10000, everyMonths: 12, ...o, km, date: v.date };
-  if (km >= (c.km || 0)) { c.km = km; c.kmDate = v.date; }
-  await save(); toast('Записано. Следваща смяна при ' + kmf(km + c.oil.everyKm) + '.');
-}, oilRecH(c)); };
+// Смяна на масло: километри, дата и след колко километра да напомня. По време напомня винаги след 1 година.
+A.oilSet = id => {
+  const c = car(id), o = c.oil || {}, ev = [10000, 15000, 20000].includes(o.everyKm) ? o.everyKm : 10000;
+  form('Смяна на масло', [['km', 'Сменено при (км)', 'num', { req: 1, half: 1 }], ['date', 'Сменено на дата', 'date', { req: 1, half: 1, max: today() }], ['every', 'Напомни ми след', 'select', { opts: { 10000: '10 000 км или 1 година', 15000: '15 000 км или 1 година', 20000: '20 000 км или 1 година' } }]], { km: o.km || '', date: o.date || today(), every: String(ev) }, async v => {
+    if (!(v.km > 0 && v.km < 2e6)) { toast('Въведи километрите при смяната.'); return false; }
+    if (!isDate(v.date) || v.date > today()) { toast('Въведи датата на смяната.'); return false; }
+    const km = Math.round(v.km), per = +v.every || 10000; c.oil = { ...o, km, date: v.date, everyKm: per, everyMonths: 12 };
+    if (km >= (c.km || 0)) { c.km = km; c.kmDate = v.date; }
+    await save(); toast('Записано. Следваща смяна при ' + kmf(km + per) + ' или до ' + fd(addMonths(v.date, 12)) + '.');
+  }, '<div id="oilNext"></div>' + oilRecH(c));
+  const f = $('form', dlg), calc = () => { const km = Math.round(num(f.elements.km.value)), per = +f.elements.every.value, d = f.elements.date.value; $('#oilNext', dlg).innerHTML = km > 0 || isDate(d) ? `<div class="note green" style="margin-top:0"><b>Следваща смяна</b><br>${[km > 0 ? 'при ' + kmf(km + per) : '', isDate(d) ? 'или до ' + fd(addMonths(d, 12)) : ''].filter(Boolean).join('<br>')}</div>` : ''; };
+  f.addEventListener('input', calc); f.addEventListener('change', calc); calc();
+};
 A.due = id => { const c = car(id), o = c.oil || {}; form('Срокове', [...Object.entries(DUE).map(([k, n]) => [k, n + (k === 'tax' ? ' до' : ' важи до'), 'date', { half: 1 }]), ['everyKm', 'Смяна на всеки (км)', 'num', { half: 1 }], ['everyMonths', 'или на всеки (месеца)', 'num', { half: 1 }]], { ...c.due, everyKm: o.everyKm || 10000, everyMonths: o.everyMonths || 12 }, async v => {
   c.due = Object.fromEntries(Object.keys(DUE).map(k => [k, v[k]])); c.oil = { ...o, everyKm: v.everyKm || 10000, everyMonths: Math.min(120, Math.max(1, Math.round(v.everyMonths || 12))) }; await save();
 }); };
