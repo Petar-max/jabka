@@ -64,11 +64,11 @@ A.vig = async id => {
   toast('Проверявам винетката…');
   try { const r = await syncVignette(id); if (r) toast(r.s === 'ok' ? 'Винетка до ' + fd(r.to) : 'Винетка: ' + VIGT[r.s]); await render(true); } catch { toast('BGToll не отговаря. Опитай по-късно.'); }
 };
-A.carAdd = () => form('Добави кола', [['plate', 'Регистрационен номер', 'text', { req: 1 }]], {}, async o => {
+A.carAdd = () => form('Добави кола', [['plate', 'Регистрационен номер', 'text', { req: 1 }], ['make', 'Марка (избери или напиши)', 'text', { half: 1 }], ['model', 'Модел (избери или напиши)', 'text', { half: 1 }]], {}, async o => {
   const pl = normPlate(o.plate);
   if (!/^[A-Z0-9]{4,10}$/.test(pl)) { toast('Провери номера. Пиши го както е на табелата.'); return false; }
   if (S.cars.some(c => c.plate === pl)) { toast('Тази кола вече е в гаража.'); return false; }
-  const c = { id: uid(), name: '', plate: pl, make: '', model: '', year: 0, fuel: '', vin: '', km: 0, body: 'sedan', color: '#14181b', due: {}, oil: { everyKm: 10000, everyMonths: 12 } };
+  const c = { id: uid(), name: '', plate: pl, make: o.make || '', model: o.model || '', year: 0, fuel: '', vin: '', km: 0, body: 'sedan', color: '#14181b', due: {}, oil: { everyKm: 10000, everyMonths: 12 } };
   S.cars.push(c); curCar = c.id; await save(); navigator.storage?.persist?.(); location.hash = '#/car/' + c.id;
   syncVignette(c.id).then(r => { toast(r?.s === 'ok' ? 'Намерена винетка до ' + fd(r.to) : 'Винетка: ' + (VIGT[r?.s] || 'няма данни')); if (!dlg.open && location.hash === '#/car/' + c.id) render(true); }).catch(() => toast('Колата е добавена. BGToll не отговори, ще опитам пак.'));
 }, '<p class="mut">Само номерът стига. Винетката се взема автоматично, като номерът се изпраща към BGToll. За прегледа и застраховката регистрите искат ти да потвърдиш код за сигурност.</p>');

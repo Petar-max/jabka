@@ -46,7 +46,7 @@ function fieldH([k, label, type = 'text', o = {}], v) {
 }
 function form(title, fields, val, onSave, extra = '') {
   show(`<h2 style="margin-top:0">${esc(title)}</h2><form><div class="f2">${fields.map(f => fieldH(f, val[f[0]])).join('')}</div>${extra}<div class="acts"><button>Запази</button><button type="button" class="sec" data-act="close">Отказ</button></div></form>`);
-  const f = $('form', dlg);
+  const f = $('form', dlg); wireMakes(f);
   f.onsubmit = async e => {
     e.preventDefault();
     const b = $('.acts button', f); if (b.disabled) return; b.disabled = true;
