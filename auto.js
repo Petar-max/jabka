@@ -198,4 +198,13 @@ A.fines = id => {
 };
 A.finesOpen = async id => { const w = navigator.clipboard?.writeText(car(id).plate); window.open(FINES, '_blank', 'noopener,noreferrer'); try { await w; } catch { } };
 A.taxSet = id => { const c = car(id); form('Данък', [['tax', 'Срок за плащане', 'date', { req: 1 }]], { tax: c.due?.tax || '' }, async o => { if (!isDate(o.tax)) { toast('Въведи дата.'); return false; } (c.due ||= {}).tax = o.tax; await save(); toast('Записано. Ще ти напомня навреме.'); }); };
-A.tyreSet = id => { const c = car(id); form('Моите гуми', [['size', 'Размер на гумите, например 205/55 R16', 'text'], ['rim', 'Джанти, например 7Jx16 ET45', 'text']], c.tyre || {}, async o => { c.tyre = o.size || o.rim ? { size: o.size.toUpperCase().replace(/\s*R\s*/, ' R'), rim: o.rim } : undefined; await save(); }); };
+/* „Моите гуми“: препоръчаните от производителя размери се избират с едно натискане, може и на ръка. */
+A.tyreSet = id => {
+  const c = car(id), W = wheelInfo(c), uq = a => a.filter((x, i) => x && a.indexOf(x) === i);
+  const T = uq([...W.flatMap(v => v.t), ...(tyreInfo(c) || []).flatMap(v => v.t)]), R = uq(W.flatMap(v => v.w));
+  const chips = (n, L) => L.length ? `<div class="acts" style="margin:4px 0 12px">${L.map(x => `<button type="button" class="sec" data-pick="${n}" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : '';
+  form('Моите гуми', [['size', 'Размер на гумите', 'text'], ['rim', 'Джанти', 'text']], c.tyre || {}, async o => { c.tyre = o.size || o.rim ? { size: o.size.toUpperCase().replace(/\s*Z?R\s*/, ' R'), rim: o.rim } : undefined; await save(); },
+    T.length || R.length ? `<p style="margin:0 0 6px"><b>Препоръчани от производителя</b>${c.year ? '' : ' (въведи годината за по-точни)'}</p>${T.length ? '<p class="mut" style="margin:0">Гуми – натисни, за да избереш:</p>' + chips('size', T) : ''}${R.length ? '<p class="mut" style="margin:0">Джанти:</p>' + chips('rim', R) : ''}` : `<p class="mut">Нямам препоръчани размери за тази кола. Размерът е на стикера на рамката на шофьорската врата или на гумата.</p>`);
+  const f = $('form', dlg); f.elements.size.placeholder = T[0] || '205/55 R16'; f.elements.rim.placeholder = R[0] || '7Jx16 ET45';
+  f.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { f.elements[b.dataset.pick].value = b.dataset.v; });
+};
