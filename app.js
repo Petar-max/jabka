@@ -192,7 +192,7 @@ A.oilSet = id => { const c = car(id), o = c.oil || {}; form('Смяна на м�
   const km = Math.round(v.km); c.oil = { everyKm: 10000, everyMonths: 12, ...o, km, date: v.date };
   if (km >= (c.km || 0)) { c.km = km; c.kmDate = v.date; }
   await save(); toast('Записано. Следваща смяна при ' + kmf(km + c.oil.everyKm) + '.');
-}); };
+}, oilRecH(c)); };
 A.due = id => { const c = car(id), o = c.oil || {}; form('Срокове', [...Object.entries(DUE).map(([k, n]) => [k, n + (k === 'tax' ? ' до' : ' важи до'), 'date', { half: 1 }]), ['everyKm', 'Смяна на всеки (км)', 'num', { half: 1 }], ['everyMonths', 'или на всеки (месеца)', 'num', { half: 1 }]], { ...c.due, everyKm: o.everyKm || 10000, everyMonths: o.everyMonths || 12 }, async v => {
   c.due = Object.fromEntries(Object.keys(DUE).map(k => [k, v[k]])); c.oil = { ...o, everyKm: v.everyKm || 10000, everyMonths: Math.min(120, Math.max(1, Math.round(v.everyMonths || 12))) }; await save();
 }); };

@@ -208,3 +208,39 @@ function carKey(T, c) {
   const n = nk(c.model), ks = Object.keys(T).filter(k => k.startsWith(mk + '|')); if (!n) return '';
   return ks.find(k => nk(k.split('|')[1]) === n) || ks.filter(k => { const m = nk(k.split('|')[1]); return m && n.startsWith(m); }).sort((a, b) => b.length - a.length)[0] || '';
 }
+/* Препоръчано двигателно масло: вискозитет и одобрение на производителя, по марка, гориво и година.
+   Зависи от двигателя, затова се показва като насока заедно с напомняне за сервизната книжка. */
+function oilRec(c) {
+  const mk = carMake(c.make), y = +c.year || 0, f = String(c.fuel || ''), dz = /Дизел/.test(f), ev = /Електр/.test(f);
+  if (ev || ['Tesla', 'BYD'].includes(mk) && !/Хибрид/.test(f)) return { e: 1 };
+  const P = (v, s) => ({ v, s });
+  switch (mk) {
+    case 'Volkswagen': case 'Audi': case 'Skoda': case 'Seat': case 'Cupra':
+      return y && y < 2004 ? (dz ? P('5W-40', 'VW 505.01 / 505.00') : P('5W-40', 'VW 502.00')) : y >= 2019 && !dz ? P('0W-20 или 5W-30', 'VW 508.00 / 504.00') : P('5W-30 LongLife', 'VW 504.00 / 507.00');
+    case 'BMW': case 'Mini': return y && y < 2004 ? P('5W-30 / 0W-40', 'BMW Longlife-01') : P('5W-30', 'BMW Longlife-04');
+    case 'Mercedes-Benz': case 'Smart': return dz && (!y || y >= 2007) ? P('5W-30', 'MB 229.51 / 229.52') : P('5W-30 / 5W-40', 'MB 229.5');
+    case 'Opel': return !y || y >= 2011 ? P('5W-30', 'GM dexos2') : P('5W-30', 'GM-LL-A-025 / GM-LL-B-025');
+    case 'Ford': return dz ? P('5W-30', 'Ford WSS-M2C913-D / M2C950-A') : y >= 2012 ? P('5W-20', 'Ford WSS-M2C948-B') : P('5W-30', 'Ford WSS-M2C913-D');
+    case 'Renault': case 'Dacia': return y >= 2019 ? P('5W-30', 'Renault RN17') : dz ? P('5W-30', 'Renault RN0720') : P('5W-40', 'Renault RN0700 / RN0710');
+    case 'Nissan': return dz ? P('5W-30', 'ACEA C4 (Renault RN0720)') : P('5W-30', 'ACEA A5 / API SN');
+    case 'Peugeot': case 'Citroen': case 'DS': return !dz && y >= 2014 ? P('0W-30', 'PSA B71 2312') : P('5W-30', 'PSA B71 2290');
+    case 'Fiat': case 'Alfa Romeo': case 'Lancia': case 'Abarth': case 'Jeep': return dz ? P('5W-30', 'Fiat 9.55535-S1') : P('5W-40', 'Fiat 9.55535-H2');
+    case 'Toyota': case 'Lexus': return dz ? P('5W-30', 'ACEA C2') : P(y >= 2010 || /Хибрид/.test(f) ? '0W-20' : '5W-30', 'API SN / ILSAC GF-5');
+    case 'Honda': return dz ? P('0W-30', 'ACEA C2') : P('0W-20', 'API SN / ILSAC GF-5');
+    case 'Mazda': return dz ? P('5W-30', 'ACEA C3') : P(y >= 2012 ? '0W-20' : '5W-30', 'API SN / ILSAC GF-5');
+    case 'Hyundai': case 'Kia': return dz ? P('5W-30', 'ACEA C3') : P('5W-30', 'ACEA A5 / API SN');
+    case 'Volvo': return y >= 2014 ? P('0W-20', 'Volvo VCC RBS0-2AE') : P('5W-30', 'ACEA A5/B5');
+    case 'Subaru': case 'Suzuki': return dz ? P('5W-30', 'ACEA C3') : P('0W-20', 'API SN');
+    case 'Mitsubishi': return dz ? P('5W-30', 'ACEA C3') : P('5W-30', 'API SN');
+    case 'Land Rover': case 'Jaguar': return dz ? P('5W-30', 'Jaguar Land Rover STJLR.03.5007') : P('0W-20 / 5W-20', 'Jaguar Land Rover STJLR.03.5004');
+    case 'Porsche': return P('0W-40 / 5W-40', 'Porsche A40');
+    case 'Lada': return P('5W-40 / 10W-40', 'API SL / ACEA A3');
+    case 'Chevrolet': case 'Daewoo': case 'Cadillac': return P('5W-30', 'GM dexos2');
+    default: return mk ? (dz ? P('5W-30', 'ACEA C3') : P('5W-30', 'ACEA A3/B4')) : null;
+  }
+}
+function oilRecH(c) {
+  const r = oilRec(c); if (!r) return '';
+  return r.e ? '<p class="mut" style="margin:10px 0 0">Електрическа кола – няма двигателно масло.</p>'
+    : `<div class="note green" style="margin:10px 0 0"><b>Препоръчано масло: ${esc(r.v)}</b><br>Одобрение: ${esc(r.s)}<br><span class="mut">Точното масло за двигателя е в сервизната книжка${c.year && c.fuel ? '' : '. Въведи година и гориво за по-точна препоръка'}.</span></div>`;
+}
