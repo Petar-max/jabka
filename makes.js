@@ -242,7 +242,7 @@ function oilRec(c) {
 function oilRecH(c) {
   const r = oilRec(c); if (!r) return '';
   return r.e ? `<p class="mut" style="margin:10px 0 0">Електрическа кола – няма двигателно масло.</p><div class="acts" style="margin-bottom:0">${btn('evGo', 'Зарядни станции наблизо', '', '')}</div>`
-    : `<div class="note green" style="margin:10px 0 0"><b>Препоръчано масло: ${esc(r.v)}</b><br>Одобрение: ${esc(r.s)}<br>${oilCap(c) ? `Количество (с филтъра): обичайно ${esc(oilCap(c))} л, според двигателя<br>` : ""}${c.oil?.l ? `<b>Ти слагаш: ${esc(String(c.oil.l).replace(".", ","))} л</b><br>` : ""}<span class="mut">Точното масло за двигателя е в сервизната книжка${c.year && c.fuel ? '' : '. Въведи година и гориво за по-точна препоръка'}.</span></div>`;
+    : `<div class="note green" style="margin:10px 0 0"><b>Препоръчано масло: ${esc(r.v)}</b><br>Одобрение: ${esc(r.s)}<br>${oilCap(c) ? `Количество (с филтъра): обичайно ${esc(oilCap(c))} л, според двигателя<br>` : ""}${c.oil?.l ? `<b>Ти слагаш: ${esc(String(c.oil.l).replace(".", ","))} л</b><br>` : ""}<span class="mut">Точното масло за двигателя е в сервизната книжка${c.year && c.fuel ? "" : ". Въведи година и гориво за по-точна препоръка"}. Или го провери по двигател в подборника на производител на масла:</span>${OILGUIDE()}</div>`;
 }
 /* Обичайно количество двигателно масло с филтъра, в литри: 'бензин|дизел'. Зависи от двигателя. */
 const OILCAP = {
@@ -286,10 +286,12 @@ function gearRec(c, t) {
   const D = { manual: P('API GL-4 75W-80 / 75W-90', '1,5–2,5 л'), auto: P('ATF по спецификацията на производителя', '6–9 л при пълна смяна'), dct: P('течност за двоен съединител по спецификацията на производителя', '1,7–6,5 л'), cvt: P('CVT течност на производителя', '5–8 л') };
   return (G[M[mk]] || {})[t] || D[t];
 }
-function gearRecH(c, t) { const r = gearRec(c, t); return r ? `<div class="note green" style="margin:10px 0 0"><b>Препоръчано за кутия: ${esc(GBOXS[t])}</b><br>Масло: ${esc(r.s)}<br>Количество: ${esc(r.l)}<br><span class="mut">Точното е в сервизната книжка или по кода на кутията.</span></div>` : ''; }
+function gearRecH(c, t) { const r = gearRec(c, t); return r ? `<div class="note green" style="margin:10px 0 0"><b>Препоръчано за кутия: ${esc(GBOXS[t])}</b><br>Масло: ${esc(r.s)}<br>Количество: ${esc(r.l)}<br><span class="mut">Точното е в сервизната книжка или по кода на кутията, или в подборника на производител на масла:</span>${OILGUIDE()}</div>` : ''; }
 function gearCard(c) {
   if (/Електр/.test(c.fuel || '')) return '';
   const g = c.gear; if (!g?.km) return `<button class="row nav" style="width:100%;text-align:left;font-weight:600" data-act="gearSet" data-id="${esc(c.id)}">${ic('oil')}<div>Запиши смяна на масло в скоростната кутия</div></button>`;
   const next = g.km + (g.every || 40000), left = next - (c.km || 0), pc = Math.max(0, Math.min(100, left / (g.every || 40000) * 100)), lvl = left <= 0 ? 'red' : left <= 2000 ? 'amber' : 'green';
   return `<div class="card"><div style="display:flex;gap:10px;align-items:center;font-size:20px;font-weight:600">${ic('oil')}<span>${left >= 0 ? kmf(left) + ' до масло на кутията' : 'Маслото на кутията е просрочено с ' + kmf(-left)}</span></div><div class="prog ${lvl}"><i style="width:${pc}%"></i></div><p class="mut" style="margin:10px 0 0">Кутия: ${esc(GBOXS[g.t] || '')}. Следваща смяна при ${kmf(next)}. Последна: ${kmf(g.km)}${isDate(g.date) ? ', ' + fd(g.date) : ''}${g.l ? ', ' + esc(String(g.l).replace('.', ',')) + ' л' : ''}${g.oil ? ', ' + esc(g.oil) : ''}</p>${gearRecH(c, g.t || 'manual')}<div class="acts" style="margin-bottom:0">${btn('gearSet', 'Смених маслото на кутията', c.id)}</div></div>`;
 }
+/* Официалните подборници на производителите на масла: точно масло, литри и масло за кутията по двигател. */
+const OILGUIDE = () => `<div class="acts" style="margin:8px 0 0">${ext(['Точно за моя двигател: LIQUI MOLY', 'https://www.liqui-moly.com/en/service/oil-guide.html'])}${ext(['Motul', 'https://www.motul.com/en-BG/lubricants'])}</div>`;
