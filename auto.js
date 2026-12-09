@@ -208,3 +208,4 @@ A.tyreSet = id => {
   const f = $('form', dlg); f.elements.size.placeholder = T[0] || '205/55 R16'; f.elements.rim.placeholder = R[0] || '7Jx16 ET45';
   f.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { f.elements[b.dataset.pick].value = b.dataset.v; });
 };
+A.evGo = () => { mapKind = 'ev'; location.hash = '#/map'; render(); };

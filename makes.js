@@ -241,6 +241,6 @@ function oilRec(c) {
 }
 function oilRecH(c) {
   const r = oilRec(c); if (!r) return '';
-  return r.e ? '<p class="mut" style="margin:10px 0 0">Електрическа кола – няма двигателно масло.</p>'
+  return r.e ? `<p class="mut" style="margin:10px 0 0">Електрическа кола – няма двигателно масло.</p><div class="acts" style="margin-bottom:0">${btn('evGo', 'Зарядни станции наблизо', '', '')}</div>`
     : `<div class="note green" style="margin:10px 0 0"><b>Препоръчано масло: ${esc(r.v)}</b><br>Одобрение: ${esc(r.s)}<br><span class="mut">Точното масло за двигателя е в сервизната книжка${c.year && c.fuel ? '' : '. Въведи година и гориво за по-точна препоръка'}.</span></div>`;
 }

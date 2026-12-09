@@ -121,12 +121,12 @@ function readInvoice(t){const o={},T=t.replace(/(\d)[ ](?=\d{3}\b)/g,'$1');
 
 /* ---- места ---- */
 const CITY={София:[42.6977,23.3219],Пловдив:[42.1438,24.7496],Варна:[43.2141,27.9147],Бургас:[42.5048,27.4626],Русе:[43.8356,25.9657],'Стара Загора':[42.4258,25.6345],Плевен:[43.417,24.6067],Сливен:[42.6858,26.329],Добрич:[43.5726,27.8273],Шумен:[43.2706,26.9229],Перник:[42.6052,23.0378],Хасково:[41.9344,25.5554],Ямбол:[42.4842,26.5035],Пазарджик:[42.1928,24.3336],Благоевград:[42.0209,23.0943],'Велико Търново':[43.0757,25.6172],Враца:[43.2102,23.5529],Габрово:[42.8742,25.3187],Асеновград:[42.0125,24.8772],Видин:[43.9962,22.8679],Казанлък:[42.6244,25.3929],Кюстендил:[42.2839,22.6911],Кърджали:[41.6338,25.3777],Монтана:[43.4085,23.2257],Ловеч:[43.137,24.7142],Силистра:[44.1167,27.2667],Търговище:[43.2512,26.5722],Разград:[43.5333,26.5167],Смолян:[41.5774,24.7011]};
-const PL={tyres:['Гумаджии','вулканизатор гуми'],repair:['Сервизи','автосервиз'],mobile:['Мобилни вулканизатори','мобилен вулканизатор'],tow:['Пътна помощ','пътна помощ'],gtp:['Технически преглед','пункт за технически преглед']};
-const OSM={tyres:1,repair:1,gtp:1};
+const PL={tyres:['Гумаджии','вулканизатор гуми'],repair:['Сервизи','автосервиз'],mobile:['Мобилни вулканизатори','мобилен вулканизатор'],tow:['Пътна помощ','пътна помощ'],gtp:['Технически преглед','пункт за технически преглед'],ev:['Зарядни станции','зарядна станция за електромобили']};
+const OSM={tyres:1,repair:1,gtp:1,ev:1};
 const dist=(a,b)=>{const r=Math.PI/180,x=Math.sin((b[0]-a[0])*r/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin((b[1]-a[1])*r/2)**2;return 12742*Math.asin(Math.sqrt(x))};
 const cache={};
-async function places(kind,pos){const key=kind+pos;return cache[key]||=PLACES.filter(x=>x.k===kind||(kind==='tyres'&&x.t)).map(x=>({id:x.i,name:x.n||NONAME[kind],phone:x.p,addr:x.a,hours:x.h,la:x.la,lo:x.lo,km:dist(pos,[x.la,x.lo])})).filter(x=>x.km<40).sort((a,b)=>a.km-b.km).slice(0,40)}
-const NONAME={tyres:'Гумаджия',repair:'Автосервиз',gtp:'Пункт за преглед'};
+async function places(kind,pos){const key=kind+pos;if(kind==='ev')return cache[key]||=evNear(pos);return cache[key]||=PLACES.filter(x=>x.k===kind||(kind==='tyres'&&x.t)).map(x=>({id:x.i,name:x.n||NONAME[kind],phone:x.p,addr:x.a,hours:x.h,la:x.la,lo:x.lo,km:dist(pos,[x.la,x.lo])})).filter(x=>x.km<40).sort((a,b)=>a.km-b.km).slice(0,40)}
+const NONAME={tyres:'Гумаджия',repair:'Автосервиз',gtp:'Пункт за преглед',ev:'Зарядна станция'};
 const gmapPin=(la,lo,z=15)=>`https://maps.google.com/maps?q=${Number(la).toFixed(5)},${Number(lo).toFixed(5)}&z=${z}&hl=bg&output=embed`;
 const gmapQ=(q,pos,z=13)=>`https://maps.google.com/maps?q=${encodeURIComponent(q)}&ll=${pos[0].toFixed(4)},${pos[1].toFixed(4)}&z=${z}&hl=bg&output=embed`;
 const gmap=(q,pos)=>`https://www.google.com/maps/search/${encodeURIComponent(q)}/@${pos[0].toFixed(4)},${pos[1].toFixed(4)},13z`;
@@ -156,3 +156,6 @@ function verdict(x){const all=CHECK.flatMap(g=>g[1]),a=x.ans||{},bad=all.filter(
   else if(w>=3||unk.some(i=>i[2]>=5)){l='amber';t='Има въпроси за изясняване преди капаро'}
   else{l='green';t='Няма отбелязани сериозни сигнали. Следващата стъпка е преглед в сервиз'}
   return{t,l,bad,unk,sig,n:all.length}}
+/* Зарядни станции: първо бързите (DC или от 50 kW), после останалите; във всяка група най-близките първи. */
+const evFast=x=>x.d||x.kw>=50;
+function evNear(pos){const L=EVS.map(x=>({id:x.i,name:x.n||NONAME.ev,op:x.o||'',addr:x.a,hours:x.h,la:x.la,lo:x.lo,kw:x.kw,s:x.s,fee:x.f,fast:evFast(x),km:dist(pos,[x.la,x.lo])}));let N=L.filter(x=>x.km<40);if(N.length<5)N=L.filter(x=>x.km<120);return N.sort((a,b)=>(b.fast-a.fast)||(a.km-b.km)).slice(0,40)}
