@@ -57,8 +57,13 @@ function zNow(h, t = new Date()) {
   return { on: 0, t: 'Сега е безплатно' };
 }
 const kmTo = (p, q) => { const r = Math.PI / 180, x = (q[1] - p[1]) * r * Math.cos((p[0] + q[0]) * r / 2), y = (q[0] - p[0]) * r; return Math.sqrt(x * x + y * y) * 6371; };
-let zCity = '', zMsg = '', zBusy = false;
+let zCity = '', zMsg = '', zBusy = false, zP = null, zMan = false;
 const smsHref = (n, plate) => `sms:${n}${ios ? '&' : '?'}body=${encodeURIComponent(plate)}`;
+// Карта: къде си (или центъра на избрания град, ако е избран на ръка).
+const zMap = city => { const me = zP && !zMan, p = me ? zP : zPos(city);
+  return `<iframe id="zmap" title="Карта – къде си" src="${esc(gmapPin(p[0], p[1], me ? 16 : 14))}"></iframe>
+  <p class="mut" style="margin:6px 0 12px">${me ? 'Точката на картата е мястото, където си сега.' : zBusy ? '' : 'Натисни „Намери ме“, за да видиш на картата къде си.'}</p>
+  ${me ? `<div class="acts">${ext(['Отвори в Google Карти', `https://www.google.com/maps?q=${p[0].toFixed(6)},${p[1].toFixed(6)}`], 'sec')}</div>` : ''}`; };
 V.zone = () => {
   if (!zCity && !zBusy && !zMsg) { zBusy = true; setTimeout(zFind); }
   const city = zCity || (ZONES[S.settings.city] ? S.settings.city : 'София'), Z = ZONES[city];
@@ -72,6 +77,7 @@ V.zone = () => {
   };
   return `<h1>Синя зона</h1>
   <div class="row"><div><b>${ic('map')} ${esc(city)}</b><span class="mut" id="zmsg">${zBusy ? 'Търся къде си…' : esc(zMsg)}</span></div><div class="acts" style="margin:0">${btn('zFind', 'Намери ме', '', 'sec')}</div></div>
+  ${zMap(city)}
   <label class="zsel">Друг град<select id="zcity" aria-label="Град">${Object.keys(ZONES).sort((a, b) => a.localeCompare(b, 'bg')).map(k => `<option ${k === city ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
   ${Z.z.map(zone).join('')}
   <div class="note"><p>SMS-ът се таксува от мобилния ти оператор и идва потвърждение. Пиши номера на латиница, както е на табелата. В неделя и на официални празници обикновено не се плаща.</p><p style="margin:0">${Z.off ? 'Данните за София са от Център за градска мобилност.' : 'Номерът и часовете са събрани от общините и могат да се сменят – провери табелата на място.'}</p></div>`;
@@ -79,10 +85,10 @@ V.zone = () => {
 async function zFind() {
   zBusy = true;
   try {
-    const p = await locate(), L = Object.keys(ZONES).map(k => [k, kmTo(p, zPos(k))]).sort((a, b) => a[1] - b[1]), [k, d] = L[0];
-    zCity = k; zMsg = d < 25 ? 'Определено по местоположението ти' : `Няма синя зона наблизо. Най-близо е ${k} (${Math.round(d)} км).`;
-  } catch { zMsg = 'Не успях да разбера къде си. Разреши местоположението или избери града отдолу.'; }
+    const p = await locate(); zP = mapPos = p; const L = Object.keys(ZONES).map(k => [k, kmTo(p, zPos(k))]).sort((a, b) => a[1] - b[1]), [k, d] = L[0];
+    zCity = k; zMan = false; zMsg = d < 25 ? 'Определено по местоположението ти' : `Няма синя зона наблизо. Най-близо е ${k} (${Math.round(d)} км).`;
+  } catch (e) { zMsg = e.message; }
   zBusy = false; if (location.hash.startsWith('#/zone') && !dlg.open) render(true);
 }
 A.zFind = () => { zBusy = true; render(true); zFind(); };
-document.addEventListener('change', e => { if (e.target.id === 'zcity') { zCity = e.target.value; zMsg = 'Избран на ръка'; render(true); } });
+document.addEventListener('change', e => { if (e.target.id === 'zcity') { zCity = e.target.value; zMan = true; zMsg = 'Избран на ръка'; render(true); } });

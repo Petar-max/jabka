@@ -133,7 +133,7 @@ const gmap=(q,pos)=>`https://www.google.com/maps/search/${encodeURIComponent(q)}
 const gdir=(la,lo)=>`https://www.google.com/maps/dir/?api=1&destination=${Number(la)},${Number(lo)}`;
 const tel=s=>String(s||'').replace(/[^\d+]/g,'');
 const intl=s=>{let t=tel(s).replace(/^\+/,'').replace(/^00/,'');return t.startsWith('0')?'359'+t.slice(1):t};
-const locate=()=>new Promise((ok,no)=>{if(!navigator.geolocation)return no(Error('Устройството не дава местоположение.'));navigator.geolocation.getCurrentPosition(g=>ok([g.coords.latitude,g.coords.longitude]),()=>no(Error('Няма достъп до местоположението. Разреши го или избери град.')),{enableHighAccuracy:true,timeout:12000})});
+const locate=()=>new Promise((ok,no)=>{if(!navigator.geolocation)return no(Error('Устройството не дава местоположение.'));const g=navigator.geolocation,y=p=>ok([p.coords.latitude,p.coords.longitude]),bad=e=>no(Error(e&&e.code===1?'Няма разрешение за местоположение. Разреши го: Настройки → Приложения → Жабката → Разрешения → Местоположение.':'Не успях да намеря къде си. Включи местоположението (GPS) на телефона или избери град.'));g.getCurrentPosition(y,e=>e.code===1?bad(e):g.getCurrentPosition(y,bad,{enableHighAccuracy:false,maximumAge:600000,timeout:20000}),{enableHighAccuracy:true,maximumAge:60000,timeout:10000})});
 
 /* ---- покупка ---- */
 const CHECK=[['Документи и номер',[['vinmatch','VIN на рамата съвпада с талона',5],['plate','Табелката и стикерите с VIN не са пипани',5],['owner','Продавачът е собственик или има пълномощно',5],['lien','Проверено за запор, залог и лизинг',5],['history','Има фактури или сервизна книжка с километри',2],['gtp','Има валиден технически преглед',2]]],
