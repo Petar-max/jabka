@@ -152,7 +152,7 @@ function qInfo(c, k) {
 }
 function quickH(c) {
   const t = (act, icn, label, i) => `<button class="tile" data-act="${act}" data-id="${esc(c.id)}">${ic(icn)}<span>${label}<small class="qs ${i.cls}">${i.h}</small></span></button>`;
-  return `<h2>Провери онлайн</h2><div class="tiles q4">${t('qIns', 'ok', 'Преглед', qInfo(c, 'inspection'))}${t('qGo', 'shield', 'Застраховка', qInfo(c, 'go'))}${t('qVig', 'road', 'Винетка', qInfo(c, 'vignette'))}${t('fines', 'fine', 'Глоби', { cls: '', h: 'портал на МВР' })}<a class="tile" href="#/zone" style="grid-column:1/-1">${ic('park')}<span>Синя зона<small class="qs">плати паркинг с SMS</small></span></a></div>`;
+  return `<h2>Провери онлайн</h2><div class="tiles q4">${t('qIns', 'ok', 'Преглед', qInfo(c, 'inspection'))}${t('qGo', 'shield', 'Застраховка', qInfo(c, 'go'))}${t('qVig', 'road', 'Винетка', qInfo(c, 'vignette'))}${t('fines', 'fine', 'Глоби', { cls: '', h: 'портал на МВР' })}</div>`;
 }
 // Записаните данни най-горе в прозореца за справка.
 const savedH = (c, k) => { const i = qInfo(c, k), s = k === 'go' ? instSum(c) : ''; return `<div class="card qs ${i.cls}" style="margin-bottom:12px"><b>Записано в приложението</b><br>${i.h}${c.chk?.[k] ? '<br>записано на ' + fd(c.chk[k]) : ''}${s ? '<br>' + s : ''}${k === 'go' && isDate(c.due?.go) ? `<div class="acts" style="margin:8px 0 0">${btn('inst', 'Вноски', c.id, 'sec', 'go')}</div>` : ''}</div>`; };
@@ -228,3 +228,5 @@ A.gearSet = id => {
   };
   f.addEventListener('input', calc); f.addEventListener('change', calc); calc();
 };
+/* Синя зона най-горе на колата, със синя икона P. */
+const zoneTop = () => `<a class="tile zonetop" href="#/zone">${ic('park')}<span>Синя зона<small class="qs">плати паркинг с SMS</small></span></a>`;
