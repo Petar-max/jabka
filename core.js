@@ -128,6 +128,7 @@ const cache={};
 async function places(kind,pos){const key=kind+pos;return cache[key]||=PLACES.filter(x=>x.k===kind||(kind==='tyres'&&x.t)).map(x=>({id:x.i,name:x.n||NONAME[kind],phone:x.p,addr:x.a,hours:x.h,la:x.la,lo:x.lo,km:dist(pos,[x.la,x.lo])})).filter(x=>x.km<40).sort((a,b)=>a.km-b.km).slice(0,40)}
 const NONAME={tyres:'Гумаджия',repair:'Автосервиз',gtp:'Пункт за преглед'};
 const gmapPin=(la,lo,z=15)=>`https://maps.google.com/maps?q=${Number(la).toFixed(5)},${Number(lo).toFixed(5)}&z=${z}&hl=bg&output=embed`;
+const gmapQ=(q,pos,z=13)=>`https://maps.google.com/maps?q=${encodeURIComponent(q)}&ll=${pos[0].toFixed(4)},${pos[1].toFixed(4)}&z=${z}&hl=bg&output=embed`;
 const gmap=(q,pos)=>`https://www.google.com/maps/search/${encodeURIComponent(q)}/@${pos[0].toFixed(4)},${pos[1].toFixed(4)},13z`;
 const gdir=(la,lo)=>`https://www.google.com/maps/dir/?api=1&destination=${Number(la)},${Number(lo)}`;
 const tel=s=>String(s||'').replace(/[^\d+]/g,'');

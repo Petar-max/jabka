@@ -85,9 +85,9 @@ V.car = id => {
 let mapPos = null, mapKind = 'tyres', mapCity = null;
 const pos = () => mapPos || CITY[mapCity || S.settings.city] || CITY['Пловдив'];
 const citySel = () => `<select id="city" aria-label="Град">${mapPos ? '<option value="" selected>Моето местоположение</option>' : ''}${Object.keys(CITY).map(c => `<option ${!mapPos && c === S.settings.city ? 'selected' : ''}>${c}</option>`).join('')}</select>`;
-const mapH = () => `<div style="display:flex;gap:8px"><div style="flex:1">${citySel()}</div>${btn('locate', 'Близо до мен', '', '')}</div>
-  <div class="seg">${Object.entries(PL).map(([k, v]) => `<button data-act="kind" data-id="${k}" aria-pressed="${k === mapKind}">${v[0]}</button>`).join('')}</div>
-  <iframe id="gm" title="Карта на Google" src="${esc(gmapPin(...pos(), 13))}"></iframe><div class="acts">${ext(['Всички в Google Карти', gmap(PL[mapKind][1], pos())], '')}</div><div id="plist"></div>`;
+const mapH = (seg = 1) => `<div style="display:flex;gap:8px"><div style="flex:1">${citySel()}</div>${btn('locate', 'Близо до мен', '', '')}</div>
+  ${seg ? `<div class="seg">${Object.entries(PL).map(([k, v]) => `<button data-act="kind" data-id="${k}" aria-pressed="${k === mapKind}">${v[0]}</button>`).join('')}</div>` : ''}
+  <iframe id="gm" title="Карта на Google" src="${esc(seg ? gmapPin(...pos(), 13) : gmapQ(PL[mapKind][1], pos()))}"></iframe><div class="acts">${ext(['Всички в Google Карти', gmap(PL[mapKind][1], pos())], '')}</div><div id="plist"></div>`;
 V.map = () => `<h1>Сервизи наблизо</h1>${mapH()}${shopsH()}`;
 const shopsH = () => `<h2>Моите сервизи</h2><p class="mut">До тях изпращаш запитване. Запази ги от списъка или ги въведи с телефон.</p>${S.shops.map(s => `<div class="row"><div><b>${esc(s.name)}</b><span class="mut">${esc([s.city, s.phone].filter(Boolean).join(', '))}</span></div>${tel(s.phone) ? `<a class="btn sec" href="tel:${tel(s.phone)}">Обади се</a>` : ''}${btn('shop', 'Редактирай', s.id)}</div>`).join('')}<div class="acts">${btn('shop', 'Добави сервиз')}</div>`;
 V.sos = () => `<h1>Помощ на пътя</h1><div class="note red">При пострадали или опасност се обади на 112. Сложи жилетка и триъгълник и изчакай зад мантинелата.</div><div class="acts"><a class="btn" href="tel:112">Обади се на 112</a>${btn('shareLoc', 'Сподели къде съм')}</div>${(['tow', 'mobile', 'tyres', 'repair'].includes(mapKind) ? 0 : mapKind = 'tow', mapH())}`;
@@ -98,7 +98,7 @@ async function fillPlaces() {
   try {
     const L = await places(k, P); if (!el.isConnected || k !== mapKind || P + '' !== pos() + '') return;
     el.innerHTML = L.slice(0, 30).map(x => `<div class="row"><div><b>${esc(x.name)}</b><span class="mut">${x.km.toFixed(1).replace('.', ',')} км${esc([x.addr, x.hours].filter(Boolean).map(t => ', ' + t).join(''))}</span></div>${tel(x.phone) ? `<a class="btn" href="tel:${tel(x.phone)}">Обади се</a>` : ''}${btn('pin', 'На картата', x.id)}${ext(['Маршрут', gdir(x.la, x.lo)])}${btn('savePlace', 'Запази', x.id)}</div>`).join('') + '<p class="mut">Списъкът е от © OpenStreetMap към 01.12.2026 г. и е непълен. Обади се, преди да тръгнеш.</p>' || '';
-    if (L.length) A.pin(L[0].id, 'keep');
+    if (L.length && !location.hash.startsWith('#/gtp/')) A.pin(L[0].id, 'keep');
     if (!L.length) el.innerHTML = '<p class="mut">Няма обекти в списъка до 40 км. Натисни „Всички в Google Карти“.</p>';
   } catch (e) { if (el.isConnected) el.innerHTML = `<p class="note">${esc(e.message)}</p>${btn('retry', 'Опитай пак')}`; }
 }
@@ -295,7 +295,7 @@ const NAV = [['', 'Гараж', 'car'], ['map', 'Карта', 'map'], ['offers',
 let seq = 0;
 async function render(keep) {
   const n = ++seq, [, v = '', a = '', b = ''] = location.hash.split('/');
-  const cur = { car: '', req: 'offers', check: 'buy', walk: 'buy', cmp: 'buy' }[v] ?? v;
+  const cur = { car: '', gtp: '', req: 'offers', check: 'buy', walk: 'buy', cmp: 'buy' }[v] ?? v;
   $('#nav').innerHTML = NAV.map(([k, t, i]) => `<a href="#/${k}" ${k === cur ? 'aria-current="page"' : ''}>${ic(i)}${t}</a>`).join('');
   const h = v === 'z' ? await openLink(a, b) : (Object.hasOwn(V, v || 'garage') ? V[v || 'garage'] : V.none)(a);
   if (n !== seq) return; app.innerHTML = h; wireHome(); await fillPhotos(app); if (n === seq && !keep) fillPlaces();

@@ -136,7 +136,18 @@ function quickH(c) {
 // Записаните данни най-горе в прозореца за справка.
 const savedH = (c, k) => { const i = qInfo(c, k); return `<div class="card qs ${i.cls}" style="margin-bottom:12px"><b>Записано в приложението</b><br>${i.h}${c.chk?.[k] ? '<br>записано на ' + fd(c.chk[k]) : ''}</div>`; };
 const needPlate = id => { const c = car(id); if (c?.plate) return c; toast('Първо добави регистрационния номер.'); A.carEdit(id); return null; };
-A.qIns = id => needPlate(id) && A.reg(id, 'inspection');
+// Преглед: валидност + пунктове наблизо (като картата за гумаджии)
+A.qIns = id => { location.hash = '#/gtp/' + id; };
+A.qInsReg = id => needPlate(id) && A.reg(id, 'inspection');
+let gtpLoc = false;
+V.gtp = id => {
+  const c = car(id); if (!c) return V.none();
+  mapKind = 'gtp';
+  if (!mapPos && !gtpLoc) { gtpLoc = true; setTimeout(() => locate().then(p => { mapPos = p; if (location.hash.startsWith('#/gtp/') && !dlg.open) render(); }).catch(() => { })); }
+  return `<h1>Технически преглед</h1><p style="text-align:center">${plateH(c.plate)}</p>${savedH(c, 'inspection')}
+  <div class="acts">${btn('qInsReg', 'Провери валидността в ИААА', id)}${btn('doc', 'Снимай талона', id, 'sec', 'inspection')}</div>
+  <h2>Пунктове за преглед наблизо</h2>${mapH(0)}`;
+};
 A.qGo = id => needPlate(id) && A.reg(id, 'go');
 // Винетка: проверява веднага в BGToll, показва резултата и дава бутон към официалната страница.
 A.qVig = async id => {
