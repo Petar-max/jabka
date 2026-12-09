@@ -25,7 +25,7 @@ function alertCard(c){const D=dues(c),u=D.filter(d=>d.lvl!=='green'),d=u[0];
  return D.length?`<a class="row nav" href="#/car/${esc(c.id)}">${ic('ok')}<div>Всичко е наред. Следва: ${esc(D[0].name)}, ${esc(D[0].txt)}</div></a>`:`<button class="row nav" style="width:100%;text-align:left;font-weight:600" data-act="due" data-id="${esc(c.id)}">${ic('cal')}<div>Добави винетка, застраховка и преглед</div></button>`}
 let curCar='';
 function underH(c){if(!c)return'';const k=costs(c),n=dues(c).find(d=>d.k!=='oil'),other=allDues().filter(d=>d.car.id!==c.id&&d.lvl!=='green');
- return`${renewH(c)}${alertCard(c)}${oilCard(c)}${tiles(c)}${quickH(c)}<div class="two"><a class="card" href="#/car/${esc(c.id)}"><span class="mut">На месец</span><b>${k.month?eur(k.month):'няма данни'}</b></a><a class="card" href="#/car/${esc(c.id)}"><span class="mut">${k.perKm?'На километър':n?esc(n.name):'Срокове'}</span><b>${k.perKm?eur(k.perKm):n?esc(n.n<0?'изтече':n.n+' дни'):'няма'}</b></a></div>
+ return`${renewH(c)}${alertCard(c)}${zoneTop()}${quickH(c)}${fluidsCard(c)}${tyreH(c)}${tiles(c)}
  <a class="row nav" href="#/map">${ic('map')}<div>Гумаджии и сервизи наблизо</div></a>
  ${installH()}${other.length?`<h2>Другите коли</h2>${other.slice(0,6).map(d=>`<a class="row" href="#/car/${esc(d.car.id)}"><div><b>${esc(d.name)}</b><span class="mut">${esc(carName(d.car))}</span></div>${tag(d)}</a>`).join('')}`:''}
  <div class="acts">${allDues().some(d=>d.date)?btn('ics','Сроковете в календара'):''}${'Notification'in window&&Notification.permission==='default'?btn('notif','Включи известия'):''}</div>`}
