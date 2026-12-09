@@ -1,9 +1,9 @@
 'use strict';
 /* ---- добавяне само по номер и справки ---- */
 const REG = {
-  inspection: { name: 'Технически преглед', who: 'ИА „Автомобилна администрация“', url: LINKS.inspection[1], how: 'Постави номера, въведи кода от картинката и натисни „Провери“.' },
-  go: { name: 'Гражданска отговорност', who: 'Гаранционен фонд', url: LINKS.go[1], how: 'Постави номера, потвърди, че не си робот, и натисни „Натисни за проверка“.' },
-  vignette: { name: 'Винетка', who: 'BGToll', url: 'https://check.bgtoll.bg/#/', how: 'Постави номера и натисни „Проверка“.' }
+  inspection: { name: 'Технически преглед', who: 'ИА „Автомобилна администрация“', url: LINKS.inspection[1], how: 'Въведи кода от картинката и натисни „Провери“.' },
+  go: { name: 'Гражданска отговорност', who: 'Гаранционен фонд', url: LINKS.go[1], how: 'Натисни „Натисни за проверка“ и после „Провери“.' },
+  vignette: { name: 'Винетка', who: 'BGToll', url: 'https://check.bgtoll.bg/#/', how: 'Натисни „Проверка“.' }
 };
 /* BGToll: единственият от трите регистъра без код за сигурност */
 async function vignette(plate) {
@@ -83,13 +83,32 @@ function readReg(k, text) {
 }
 A.reg = async (id, k) => {
   const c = car(id), R = REG[k];
-  show(`<h2 style="margin-top:0">${R.name}</h2>${k === 'vignette' ? '' : savedH(c, k)}<ol style="padding-left:22px"><li>${R.how}</li><li>Копирай резултата или направи снимка на екрана.</li><li>Върни се тук и го добави.</li></ol><p style="text-align:center">${plateH(c.plate)}</p><div class="acts"><button data-act="regOpen" data-id="${esc(id)}" data-x="${k}">Копирай номера и отвори</button></div><h2>Резултат</h2><div class="acts"><label class="btn sec" style="position:relative;margin:0">Снимка на екрана<input type="file" accept="image/*" id="regImg" aria-label="Снимка на екрана" style="position:absolute;inset:0;opacity:0"></label>${btn('regPaste', 'Постави текста', id, 'sec', k)}${btn('regDate', 'Въведи дата', id, 'sec', k)}</div><p class="mut" id="ocr">Справката е от ${R.who}. Снимката се разчита на устройството ти.</p><div class="acts">${btn('close', 'Затвори')}</div>`);
+  // В браузъра (iPhone, или Android без приложението) чужд сайт не може да се попълни и прочете отвътре:
+  // номерът се копира, а датата се взима от снимка на екрана, която се разчита на телефона.
+  const andr = /Android/i.test(navigator.userAgent);
+  show(`<h2 style="margin-top:0">${R.name}</h2>${k === 'vignette' ? '' : savedH(c, k)}
+  ${andr ? `<div class="note"><b>Има по-лесен начин:</b> в приложението „Жабката“ за Android номерът се попълва сам и датата се записва сама. <a href="svali/" target="_blank" rel="noopener">Свали приложението</a></div>` : ''}
+  <p style="text-align:center">${plateH(c.plate)}</p>
+  <ol style="padding-left:22px;line-height:1.5"><li>Натисни <b>„Копирай номера и отвори“</b>.</li><li>На сайта натисни <b>задържано в полето за номер</b> и избери <b>„Постави“</b>. ${R.how}</li><li>Когато видиш резултата, <b>направи снимка на екрана</b>${ios ? ' (страничния бутон и бутона за звук едновременно)' : ' (бутона за захранване и намаляване на звука едновременно)'}.</li><li>Върни се тук и натисни <b>„Добави снимката“</b>. Датата се намира сама.</li></ol>
+  <div class="acts"><button data-act="regOpen" data-id="${esc(id)}" data-x="${k}">Копирай номера и отвори</button></div>
+  <h2 id="regRes">Резултат</h2><div class="acts"><label class="btn" style="position:relative;margin:0">Добави снимката<input type="file" accept="image/*" id="regImg" aria-label="Добави снимката на екрана с резултата" style="position:absolute;inset:0;opacity:0"></label>${btn('regPaste', 'Постави текста', id, 'sec', k)}${btn('regDate', 'Въведи дата', id, 'sec', k)}</div><p class="mut" id="ocr">Справката е от ${R.who}. Снимката се разчита на телефона ти и не се изпраща никъде.</p><div class="acts">${btn('close', 'Затвори')}</div>`);
   $('#regImg').onchange = async e => {
     const f = e.target.files[0]; if (!f) return; const say = t => { const o = $('#ocr', dlg); if (o) o.textContent = t; };
     try { const r = readReg(k, await ocr(await shrink(f, 2200), 'reg', say)); if (!dlg.open) return; if (!r.date) return say('Не намерих дата на снимката. Пробвай „Въведи дата“.'); regForm(id, k, r); } catch (x) { say(x.message || 'Разчитането не успя.'); }
   };
 };
-A.regOpen = async (id, k) => { const w = navigator.clipboard?.writeText(car(id).plate); window.open(REG[k].url, '_blank', 'noopener,noreferrer'); try { await w; } catch { } };
+let regAway = null;
+A.regOpen = async (id, k) => { regAway = [id, k]; const w = navigator.clipboard?.writeText(car(id).plate); window.open(REG[k].url, '_blank', 'noopener,noreferrer'); try { await w; toast('Номерът е копиран – постави го на сайта'); } catch { } };
+// Връщане от сайта: ако резултатът е копиран, се взима сам; иначе се показва къде да се добави снимката.
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || !regAway || !dlg.open || !$('#regRes', dlg)) return;
+  const [id, k] = regAway, say = t => { const o = $('#ocr', dlg); if (o) o.textContent = t; };
+  $('#regRes', dlg).scrollIntoView({ block: 'start', behavior: 'smooth' });
+  say('Добави снимката на екрана с резултата – датата ще се намери сама.');
+  let t = ''; try { t = await navigator.clipboard.readText(); } catch { }
+  const r = t && normPlate(t) !== car(id)?.plate ? readReg(k, t) : {};
+  if (r.date && dlg.open) { regAway = null; regForm(id, k, r); }
+});
 A.regDate = (id, k) => regForm(id, k, { date: car(id).due?.[k] || '', how: 'hand' });
 A.regPaste = async (id, k) => {
   let t = ''; try { t = await navigator.clipboard.readText(); } catch { }
