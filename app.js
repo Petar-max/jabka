@@ -173,6 +173,8 @@ A.carEdit = id => {
   const c = car(id) || {};
   form(id ? 'Редакция' : 'Нова кола', [['name', 'Име, например „Ескалейд“'], ['plate', 'Регистрационен номер', 'text', { half: 1 }], ['km', 'Километраж', 'num', { half: 1 }], ['make', 'Марка', 'text', { half: 1 }], ['model', 'Модел', 'text', { half: 1 }], ['year', 'Година', 'num', { half: 1 }], ['fuel', 'Гориво', 'select', { half: 1, opts: { '': 'Избери', Бензин: 'Бензин', Дизел: 'Дизел', 'Бензин/газ': 'Бензин/газ', Хибрид: 'Хибрид', Електричество: 'Електричество' } }], ['body', 'Каросерия', 'select', { half: 1, opts: BODYN }], ['color', 'Цвят', 'select', { half: 1, opts: COL }], ['vin', 'VIN']], c, async o => {
     if (!o.name && !o.make && !o.plate) { toast('Въведи име, марка или номер.'); return false; }
+    if (o.year && (o.year < 1950 || o.year > new Date().getFullYear() + 1)) { toast('Провери годината.'); return false; }
+    if (o.km < 0 || o.km > 3e6) { toast('Провери километража.'); return false; }
     const ph = c.photo || '';
     const np = normPlate(o.plate), old = c.plate, n = { ...c, ...o, photo: ph, plate: normPlate(o.plate), vin: normVin(o.vin), kmDate: o.km !== c.km ? today() : c.kmDate };
     if (id && np !== old) { n.vig = null; n.chk = {}; n.how = {}; n.inst = {}; n.demo = false; n.due = { ...n.due, vignette: '', go: '', inspection: '' }; }

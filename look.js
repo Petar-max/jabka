@@ -43,7 +43,7 @@ function dropSvg(p,id,w){const col=p==null?'#3a4148':p<=15?'var(--red)':p<=35?'v
 function fluidsCard(c){
  if(/Електр/.test(c.fuel||''))return oilRecH(c);
  const o=c.oil,g=c.gear,uid=esc(c.id).replace(/\W/g,'');
- const eng=o?.km?(()=>{const L=oilLife(c),per=o.everyKm||10000,next=o.km+per,left=next-(c.km||0),d=dues(c).find(x=>x.k==='oil');return{p:L.p,big:left>=0?kmf(left):'просрочено',sub:`до ${kmf(next)}${d?.date?'<br>или '+fd(d.date):''}`,b:btn('oil','Смених',c.id,'sec')}})():{p:null,big:'няма запис',sub:'въведи км и дата',b:btn('oil','Запиши',c.id)};
+ const eng=o?.km?(()=>{const L=oilLife(c),per=o.everyKm||10000,next=o.km+per,left=next-(c.km||0),d=dues(c).find(x=>x.k==='oil');return{p:L.p,big:left<0||(d?.date&&days(d.date)<0)?'просрочено':kmf(left),sub:`до ${kmf(next)}${d?.date?'<br>или '+fd(d.date):''}`,b:btn('oil','Смених',c.id,'sec')}})():{p:null,big:'няма запис',sub:'въведи км и дата',b:btn('oil','Запиши',c.id)};
  const gb=g?.km?(()=>{const per=g.every||40000,next=g.km+per,left=next-(c.km||0),p=Math.round(Math.max(0,Math.min(100,left/per*100)));return{p,big:left>=0?kmf(left):'просрочено',sub:`до ${kmf(next)}<br>${esc(GBOXS[g.t]||'')}`,b:btn('gearSet','Смених',c.id,'sec')}})():{p:null,big:'няма запис',sub:'въведи км',b:btn('gearSet','Запиши',c.id)};
  const col=(t,x,id)=>`<div class="fl"><div class="flt">${t}</div><div class="flr">${dropSvg(x.p,id,54)}<div style="min-width:0"><div class="flb">${x.big}</div><div class="fls">${x.sub}</div></div></div>${x.b}</div>`;
  return`<div class="card fluids"><div class="flg">${col('Масло двигател',eng,'de'+uid)}${col('Масло кутия',gb,'dg'+uid)}</div><details class="flrec"><summary>Препоръчано масло и литри</summary>${oilRecH(c)}${gearRecH(c,g?.t||'manual')}</details></div>`}
