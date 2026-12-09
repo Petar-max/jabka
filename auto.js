@@ -131,7 +131,7 @@ function qInfo(c, k) {
 }
 function quickH(c) {
   const t = (act, icn, label, i) => `<button class="tile" data-act="${act}" data-id="${esc(c.id)}">${ic(icn)}<span>${label}<small class="qs ${i.cls}">${i.h}</small></span></button>`;
-  return `<h2>Провери онлайн</h2><div class="tiles q4">${t('qIns', 'ok', 'Преглед', qInfo(c, 'inspection'))}${t('qGo', 'shield', 'Застраховка', qInfo(c, 'go'))}${t('qVig', 'road', 'Винетка', qInfo(c, 'vignette'))}${t('fines', 'fine', 'Глоби', { cls: '', h: 'портал на МВР' })}</div>`;
+  return `<h2>Провери онлайн</h2><div class="tiles q4">${t('qIns', 'ok', 'Преглед', qInfo(c, 'inspection'))}${t('qGo', 'shield', 'Застраховка', qInfo(c, 'go'))}${t('qVig', 'road', 'Винетка', qInfo(c, 'vignette'))}${t('fines', 'fine', 'Глоби', { cls: '', h: 'портал на МВР' })}<a class="tile" href="#/zone" style="grid-column:1/-1">${ic('park')}<span>Синя зона<small class="qs">плати паркинг с SMS</small></span></a></div>`;
 }
 // Записаните данни най-горе в прозореца за справка.
 const savedH = (c, k) => { const i = qInfo(c, k); return `<div class="card qs ${i.cls}" style="margin-bottom:12px"><b>Записано в приложението</b><br>${i.h}${c.chk?.[k] ? '<br>записано на ' + fd(c.chk[k]) : ''}</div>`; };

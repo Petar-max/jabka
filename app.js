@@ -291,7 +291,7 @@ A.demo = async () => {
 };
 
 /* ================= ПУСКАНЕ ================= */
-const NAV = [['', 'Гараж', 'car'], ['map', 'Карта', 'map'], ['offers', 'Оферти', 'offers'], ['buy', 'Покупка', 'buy'], ['guide', 'Съвети', 'guide'], ['more', 'КАТ', 'more']];
+const NAV = [['', 'Гараж', 'car'], ['map', 'Карта', 'map'], ['offers', 'Оферти', 'offers'], ['buy', 'Покупка', 'buy'], ['zone', 'Зона', 'park'], ['guide', 'Съвети', 'guide'], ['more', 'КАТ', 'more']];
 let seq = 0;
 async function render(keep) {
   const n = ++seq, [, v = '', a = '', b = ''] = location.hash.split('/');
