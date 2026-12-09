@@ -172,7 +172,7 @@ const TYRES = {
 };
 /* Размерите за марката и модела; ако годината е известна, само за нейното поколение. */
 function tyreInfo(c) {
-  const k = Object.keys(TYRES).find(x => x.toLowerCase() === `${c.make}|${c.model}`.trim().toLowerCase()); if (!k) return null;
+  const k = carKey(TYRES, c); if (!k) return null;
   const all = TYRES[k].map(s => { const [y, t, p, cb] = s.split('|'), [a, b] = y.split('-'); return { a: +a || 0, b: +b || 9999, y, t: t.split(','), p, cb }; });
   const m = c.year ? all.filter(v => c.year >= v.a && c.year <= v.b) : [];
   return m.length ? m : all;
@@ -180,7 +180,7 @@ function tyreInfo(c) {
 /* Фабричните джанти от отворената база ANKUSI (wheels.js), за годината на колата ±1. */
 function wheelInfo(c) {
   if (typeof WHEELS === 'undefined') return [];
-  const k = Object.keys(WHEELS).find(x => x.toLowerCase() === `${c.make}|${c.model}`.trim().toLowerCase()); if (!k) return [];
+  const k = carKey(WHEELS, c); if (!k) return [];
   const all = WHEELS[k].map(s => { const [y, p, cb, w, t] = s.split('|'), [a, b] = y.split('-').map(Number); return { a, b, p, cb, w: w ? w.split(',') : [], t: t ? t.split(',') : [] }; });
   return c.year ? all.filter(v => c.year >= v.a - 1 && c.year <= v.b + 1) : all.slice(-3);
 }
@@ -194,4 +194,17 @@ function tyreH(c) {
     : L.map(v => `<p style="margin:0 0 12px">${v.y && (L.length > 1 || !c.year) ? `<b>${v.a && v.b < 9999 ? yr(v.a, v.b) : v.a ? 'от ' + v.a + ' г.' : 'до ' + v.b + ' г.'}</b><br>` : ''}Гуми: ${v.t.map(esc).join(' · ')}<br>Болтове ${esc(v.p)}, централен отвор ${esc(v.cb)} мм</p>`).join('');
   const mine = c.tyre?.size || c.tyre?.rim ? `<div class="note green" style="margin:10px 0 0"><b>Твоите гуми:</b> ${esc([c.tyre.size, c.tyre.rim].filter(Boolean).join(', '))}</div>` : '';
   return `<h2>Гуми и джанти</h2><div class="card">${body ? `<p style="margin:0 0 10px"><b>Препоръчани от производителя за ${name}${c.year ? ' (' + c.year + ')' : ''}</b></p>${body}<p class="mut" style="margin:0">${W.length ? 'Джанти: <a href="https://ankusiwheels.com/wheel-fitment-dataset/" target="_blank" rel="noopener noreferrer">ANKUSI Wheel Fitment Dataset</a> (CC BY 4.0). ' : ''}При различни версии на модела провери и стикера на рамката на шофьорската врата.${c.year ? '' : ' Въведи годината на колата за по-точни размери.'}</p>` : `<p class="mut" style="margin:0">Нямам данни за ${name || 'тази кола'}. Размерът е на стикера на рамката на шофьорската врата или на гумата (например 205/55 R16).</p>`}${mine}<div class="acts" style="margin-bottom:0">${btn('tyreSet', c.tyre?.size ? 'Промени моите гуми' : 'Запиши моите гуми', c.id, 'sec')}</div></div>`;
+}
+/* Намира марката и модела и когато са писани на ръка: „Mercedes Gle“, „мерцедес gle“, „VW Golf 7“. */
+const MAKEAL = { mercedes: 'Mercedes-Benz', мерцедес: 'Mercedes-Benz', mb: 'Mercedes-Benz', benz: 'Mercedes-Benz', vw: 'Volkswagen', фолксваген: 'Volkswagen', бмв: 'BMW', шкода: 'Skoda', škoda: 'Skoda', ауди: 'Audi', опел: 'Opel', форд: 'Ford', рено: 'Renault', пежо: 'Peugeot', ситроен: 'Citroen', citroën: 'Citroen', тойота: 'Toyota', хонда: 'Honda', хюндай: 'Hyundai', хюндаи: 'Hyundai', киа: 'Kia', нисан: 'Nissan', мазда: 'Mazda', фиат: 'Fiat', дачия: 'Dacia', дача: 'Dacia', лада: 'Lada', сеат: 'Seat', волво: 'Volvo', мицубиши: 'Mitsubishi', сузуки: 'Suzuki', тесла: 'Tesla', порше: 'Porsche', алфа: 'Alfa Romeo', jeep: 'Jeep', джип: 'Jeep', ленд: 'Land Rover', landrover: 'Land Rover', мини: 'Mini', субару: 'Subaru', лексус: 'Lexus', шевролет: 'Chevrolet', ягуар: 'Jaguar', смарт: 'Smart', дайхатсу: 'Daihatsu', деу: 'Daewoo' };
+const nk = s => String(s || '').toLowerCase().replace(/[\s\-_.]+|klasse|class|класа|серия|series|er$/g, '');
+function carMake(m) {
+  const t = String(m || '').trim().toLowerCase(), n = nk(t); if (!n) return '';
+  if (MAKEAL[t] || MAKEAL[n] || MAKEAL[t.split(/\s/)[0]]) return MAKEAL[t] || MAKEAL[n] || MAKEAL[t.split(/\s/)[0]];
+  return Object.keys(MAKES).find(k => nk(k) === n) || Object.keys(MAKES).find(k => nk(k).startsWith(n) && n.length >= 3) || '';
+}
+function carKey(T, c) {
+  const mk = carMake(c.make); if (!mk) return '';
+  const n = nk(c.model), ks = Object.keys(T).filter(k => k.startsWith(mk + '|')); if (!n) return '';
+  return ks.find(k => nk(k.split('|')[1]) === n) || ks.filter(k => { const m = nk(k.split('|')[1]); return m && n.startsWith(m); }).sort((a, b) => b.length - a.length)[0] || '';
 }
