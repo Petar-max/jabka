@@ -68,7 +68,9 @@ function oilSync(c) {
   const l = S.entries.filter(e => e.carId === c.id && e.type === 'oil' && e.km > 0).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.km - a.km)[0];
   c.oil = { everyKm: 10000, everyMonths: 12, ...c.oil, date: l ? l.date : '', km: l ? Math.round(l.km) : 0 };
 }
-A.oil = id => {
+// Само километри и дата (по желание на потребителя); старата пълна форма остава като A.oilFull.
+A.oil = id => A.oilSet(id);
+A.oilFull = id => {
   const c = car(id), ev = c.oil?.everyKm || 10000, std = [10000, 15000].includes(ev);
   form('Смених маслото', [PHOTOF, ['km', 'Километри при смяната', 'num', { req: 1, half: 1 }], ['date', 'Дата на смяната', 'date', { req: 1, half: 1, max: today() }], ['ev', 'Смяна на всеки', 'select', { half: 1, opts: { 10000: '10 000 км', 15000: '15 000 км', x: 'По мой избор' } }], ['own', 'Колко километра', 'num', { half: 1 }], ['place', 'Сервиз / масло', 'text', { half: 1 }], ['cost', 'Цена в евро', 'num', { half: 1 }]],
     { date: today(), ev: std ? String(ev) : 'x', own: std ? '' : ev }, async o => {
