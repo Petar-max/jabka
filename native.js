@@ -15,10 +15,10 @@ if (NATIVE) {
   window.onSaved = () => nat('dues', { list: allDues().filter(d => d.date).map(d => ({ n: d.name, c: carName(d.car), d: d.date })) });
   window.jabkaReg = async (id, k, text) => {
     const c = car(id); if (!c) return; const r = readReg(k, text);
-    // при прегледа форматът е познат и се записва направо; застраховката се показва за потвърждение
-    if (k === 'inspection' && r.date && text.toUpperCase().replace(/\s/g, '').includes(c.plate)) {
+    // прегледът и застраховката се записват направо, ако в резултата е номерът на колата и има дата
+    if ((k === 'inspection' || k === 'go') && r.date && normPlate(text.replace(/\s/g, '')).includes(c.plate)) {
       c.due ||= {}; c.due[k] = r.date; (c.chk ||= {})[k] = today(); (c.how ||= {})[k] = 'reg'; if (r.vin && !c.vin) { c.vin = r.vin; c.make ||= vinInfo(r.vin).make; }
-      await save(); await render(true); toast('Прегледът е записан до ' + fd(r.date)); return;
+      await save(); await render(true); toast((k === 'go' ? 'Застраховката „Гражданска отговорност“' : 'Прегледът') + ' е записан' + (k === 'go' ? 'а' : '') + ' до ' + fd(r.date)); return;
     }
     if (!r.date) toast('Не намерих дата. Въведи я ръчно.');
     regForm(id, k, r);
