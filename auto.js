@@ -230,11 +230,11 @@ A.gearSet = id => {
 };
 /* Синя зона най-горе на колата, със синя икона P. */
 const zoneTop = () => `<a class="tile zonetop" href="#/zone">${ic('park')}<span>Синя зона<small class="qs">плати паркинг с SMS</small></span></a>`;
-/* ---- Документи и справки: само Каско и Данък, плюс покупка на застраховка и винетка ---- */
+/* ---- Намери и купи: само Каско и Данък, плюс покупка на застраховка и винетка ---- */
 function checksH(c) {
   const casco = `<div class="row"><div><b>Каско</b><span class="mut">${isDate(c.due?.casco) ? 'до ' + fd(c.due.casco) + ', ' + leftT(c.due.casco) : 'няма дата'}</span></div><div class="acts" style="margin:0">${btn('doc', isDate(c.due?.casco) ? 'Обнови' : 'Снимай документ', c.id, 'sec', 'casco')}</div></div>`;
   const t = c.taxCalc, tax = `<div class="row"><div><b>Данък</b><span class="mut">${isDate(c.due?.tax) ? 'плащане до ' + fd(c.due.tax) + ', ' + leftT(c.due.tax) : 'няма дата'}${t ? `<br>изчислен: <b>${eur(t.sum)}</b> на година, ${eur(t.sum * 0.95)} при плащане до 30 април` : ''}</span></div><div class="acts" style="margin:0">${btn('taxCalc', t ? 'Преизчисли' : 'Изчисли', c.id)}${btn('taxSet', isDate(c.due?.tax) ? 'Срок' : 'Добави срок', c.id, 'sec')}</div></div>`;
-  return `<h2>Документи и справки</h2>${casco}${tax}<div class="tiles buy2"><button class="tile" data-act="buyIns" data-id="${esc(c.id)}">${ic('shield')}<span>Купи застраховка<small>Гражданска отговорност</small></span></button><button class="tile" data-act="buyVig" data-id="${esc(c.id)}">${ic('road')}<span>Купи винетка<small>официално от BGToll</small></span></button></div>`;
+  return `<h2>Намери и купи</h2>${casco}${tax}<div class="tiles buy2"><button class="tile" data-act="buyIns" data-id="${esc(c.id)}">${ic('shield')}<span>Купи застраховка<small>Гражданска отговорност</small></span></button><button class="tile" data-act="buyVig" data-id="${esc(c.id)}">${ic('road')}<span>Купи винетка<small>официално от BGToll</small></span></button></div>`;
 }
 /* Данък МПС = kW × ставка на общината × коефициент за възраст × екологичен коефициент. Електромобилите са освободени.
    Ставки 2026 г. в евро по общински наредби (София, Пловдив, Варна, Бургас, Русе, Стара Загора). */
