@@ -77,10 +77,10 @@ V.car = id => {
   const E = S.entries.filter(e => e.carId === id).sort((a, b) => a.date < b.date ? 1 : -1), k = costs(c), keys = Object.keys(k.cat);
   return `${stage(c)}<p class="mut" style="margin-top:8px">${esc([c.make, c.model, c.year, c.fuel].filter(Boolean).join(', '))}${c.vin ? `<br>VIN ${esc(c.vin)}` : ''}</p>
   ${zoneTop()}${quickH(c)}${fluidsCard(c)}${tyreH(c)}${tiles(c)}<div class="acts">${btn('views', 'Снимки на колата', id)}${btn('passport', 'Паспорт за продажба', id)}${btn('carEdit', 'Редактирай', id)}</div>
-  ${renewH(c)}${vidsH(c)}${checksH(c)}
+  ${renewH(c)}${checksH(c)}
 
   <h2>Сервизна история</h2>${E.map(e => `<div class="row"><div><b>${esc(e.title || TYPES[e.type])}</b><span class="mut">${esc([fd(e.date), e.km ? kmf(e.km) : '', e.place].filter(Boolean).join(', '))}${e.note ? '<br>' + esc(e.note) : ''}</span>${thumbs(e.photos)}</div><b>${e.cost ? eur(e.cost) : ''}</b>${btn('entry', 'Отвори', id, 'sec', e.id)}</div>`).join('') || '<p>Още няма записи. Снимай последната фактура и започни от нея.</p>'}
-  <div class="acts">${btn('carDel', 'Изтрий колата', id, 'del')}</div>`;
+  ${vidsH(c)}<div class="acts">${btn('carDel', 'Изтрий колата', id, 'del')}</div>`;
 };
 let mapPos = null, mapKind = 'tyres', mapCity = null;
 const pos = () => mapPos || CITY[mapCity || S.settings.city] || CITY['Пловдив'];
