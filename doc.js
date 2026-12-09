@@ -46,6 +46,8 @@ function datesIn(text) {
   return [...T.matchAll(/(?<!\d)(\d{1,2}) ?[.\/-] ?(\d{1,2}) ?[.\/-] ?(20\d\d)(?!\d)/g)].map(m => ({ s: `${m[3]}-${pad(m[2])}-${pad(m[1])}`, b: T.slice(Math.max(0, m.index - 70), m.index).toLowerCase(), a: T.slice(m.index + m[0].length, m.index + m[0].length + 40).toLowerCase(), i: m.index })).filter(x => iso(dt(x.s)) === x.s);
 }
 const gap = (a, b) => Math.round((dt(b) - dt(a)) / 864e5);
+/* Сума до датата на вноската (в евро; левове не се приемат). */
+const instAmt = s => { const m = s.match(/(\d{1,5}(?:[ .]\d{3})*[.,]\d\d)\s*(€|eur|евро|лв)?/i); return m && !/лв/i.test(m[2] || '') ? num(m[1].replace(/[ .](?=\d{3}\b)/g, '')) : 0; };
 /* Полица: периодът е двойка дати с година разлика; така не се бърка с датата на издаване. */
 function readPolicy(text) {
   const D = datesIn(text), U = [...new Set(D.map(x => x.s))].sort(), o = { inst: [] }; let best = null;
@@ -59,9 +61,9 @@ function readPolicy(text) {
   if (best) { o.start = best.a; o.end = best.b; }
   else { const e = D.filter(x => /(до|край\S*|изтича\S*|валидн\S* до)\D{0,20}$/.test(x.b)).map(x => x.s).sort().pop(); if (e) o.end = e; }
   if (o.end) {
-    const from = o.start || addMonths(o.end, -12), seen = new Set();
-    for (const x of D) if (x.s > from && x.s < o.end && gap(from, x.s) > 25 && /вноск|падеж|разсроч|платим/.test(x.b + x.a)) seen.add(x.s);
-    o.inst = [...seen].sort().slice(0, 11);
+    const from = o.start || addMonths(o.end, -12), seen = new Map();
+    for (const x of D) if (x.s > from && x.s < o.end && gap(from, x.s) > 25 && /вноск|падеж|разсроч|платим/.test(x.b + x.a)) seen.set(x.s, seen.get(x.s) || instAmt(x.a) || instAmt(x.b.slice(-30)));
+    o.inst = [...seen.keys()].sort().slice(0, 11); o.instA = Object.fromEntries(seen);
   }
   const m = [...text.replace(/\s+/g, ' ').matchAll(/(?:обща (?:дължима )?(?:сума|премия)|общо дължимо|крайна премия|дължима премия|всичко)[^\d]{0,25}(\d[\d ]*[.,]\d\d)\s*(€|eur|евро|лв)?/gi)].filter(x => !/лв/i.test(x[2] || ''));
   if (m.length) o.cost = num(m[m.length - 1][1]);
@@ -111,23 +113,21 @@ function docForm(id, k, text, pages) {
     : [['start', 'Начало', 'date', { half: 1 }], ['end', 'Край', 'date', { req: 1, half: 1 }], ['cost', 'Обща цена в евро', 'num', { half: 1 }], ['n', 'Вноски', 'select', { half: 1, opts: { 1: 'Платена наведнъж', 2: '2 вноски', 3: '3 вноски', 4: '4 вноски', 12: '12 вноски' } }]];
   const inst = r.inst || [], val = { ...r, n: String([2, 3, 4, 12].find(x => x >= inst.length + 1 && inst.length) || 1) };
   form(DOC[k], F, val, async o => {
-    const L = isG ? [] : $$('#instL input', dlg).map(i => i.value).filter(isDate).sort(), e = isG ? o.date : o.end;
+    const R = isG ? [] : instRows(), e = isG ? o.date : o.end;
     if (!isG && o.start && o.start >= o.end) { toast('Краят трябва да е след началото.'); return false; }
-    if (!isG && L.some(d => d >= o.end || (o.start && d <= o.start))) { toast('Вноските трябва да са между началото и края.'); return false; }
-    if (!isG && L.length !== +o.n - 1) { toast('Въведи датите на всички вноски.'); return false; }
-    if (new Set(L).size !== L.length) { toast('Две вноски са с една и съща дата.'); return false; }
+    if (!isG && instBad(R, +o.n, o.start, o.end)) return false;
     const ph = await addPhotos(pages), key = k + e, old = S.entries.find(x => x.carId === id && x.doc === key);
     c.due ||= {}; c.due[k] = e; (c.chk ||= {})[k] = today(); (c.how ||= {})[k] = 'doc'; delete c.renew?.[k];
-    if (!isG) (c.inst ||= {})[k] = L.map(d => ({ d, paid: d < addDays(today(), -30) }));
+    if (!isG) { const was = c.inst?.[k] || []; (c.inst ||= {})[k] = R.map(x => ({ d: x.d, a: x.a, paid: was.find(y => y.d === x.d)?.paid ?? x.d < addDays(today(), -30) })); }
     const en = { carId: id, doc: key, date: (isG ? o.done : o.start && o.start <= today() ? o.start : '') || today(), km: isG ? o.km : 0, type: isG ? 'other' : 'insurance', title: DOC[k], cost: o.cost, period: 12, place: '', note: isG ? '' : `Валидна до ${fd(e)}` };
     if (old) Object.assign(old, en, { photos: ph.length ? [...(old.photos || []), ...ph] : old.photos }); else S.entries.push({ ...en, id: uid(), photos: ph });
     if (isG) { if (o.vin) { c.vin = normVin(o.vin); c.make ||= vinInfo(c.vin).make; } if (o.km > 0 && o.done && o.done >= (c.kmDate || '') && o.km >= (c.km || 0)) { c.km = Math.round(o.km); c.kmDate = o.done; } }
     await save(); toast('Записано. Ще ти напомня навреме.');
   }, `${isG ? '' : '<div id="instL"></div>'}${warn.map(w => `<p class="note">${esc(w)}</p>`).join('')}<p class="mut">${text ? 'Сравни датите с документа, преди да запазиш.' : ''}</p>`);
   if (isG) return;
-  const f = $('form', dlg), draw = (useRead) => {
+  const f = $('form', dlg), A0 = r.instA || {}, draw = (useRead) => {
     const n = +f.elements.n.value, s = f.elements.start.value || (f.elements.end.value ? addMonths(f.elements.end.value, -12) : '');
-    $('#instL', dlg).innerHTML = n > 1 ? `<b>Следващи вноски</b><div class="f2" style="margin:6px 0 12px">${Array.from({ length: n - 1 }, (_, i) => `<label>${i + 2}-ра вноска`.replace('3-ра', '3-та').replace(/([4-9]|1[0-2])-ра/, '$1-та') + `<input type="date" aria-label="Вноска ${i + 2}" value="${esc(useRead && inst[i] ? inst[i] : s ? addMonths(s, Math.round(12 / n * (i + 1))) : '')}"></label>`).join('')}</div>${useRead && inst.length === n - 1 ? '' : '<p class="note">Датите на вноските са сметнати на равни периоди. Поправи ги по полицата.</p>'}` : '';
+    $('#instL', dlg).innerHTML = instRowsH(Array.from({ length: Math.max(0, n - 1) }, (_, i) => { const d = useRead && inst[i] ? inst[i] : s ? addMonths(s, Math.round(12 / n * (i + 1))) : ''; return { d, a: A0[d] || (o0(f) && n > 1 ? Math.round(o0(f) / n * 100) / 100 : '') }; })) + (n > 1 && !(useRead && inst.length === n - 1) ? '<p class="note">Датите на вноските са сметнати на равни периоди. Поправи ги по полицата.</p>' : '');
   };
   f.elements.n.addEventListener('change', () => draw(false));
   f.elements.start.addEventListener('change', () => { if (!inst.length) draw(false); });
@@ -140,7 +140,47 @@ A.renewNo = async (id, k) => { (car(id).renew ||= {})[k] = today(); await save()
 function renewH(c) {
   return Object.keys(DOC).filter(k => isDate(c.due?.[k]) && days(c.due[k]) <= 30 && c.renew?.[k] !== today()).map(k => { const n = days(c.due[k]); return `<div class="note ${n < 0 ? 'red' : ''}"><b>${k === 'inspection' ? 'Мина ли преглед' : 'Поднови ли'}: ${DOC[k]}?</b><br>${n < 0 ? 'Изтече' : 'Изтича'} на ${fd(c.due[k])}.<div class="acts" style="margin-bottom:0">${btn('renewYes', 'Да, добави документ', c.id, '', k)}${btn('renewNo', 'Още не', c.id, 'sec', k)}</div></div>`; }).join('');
 }
-const instH = c => Object.entries(c.inst || {}).flatMap(([k, L]) => L.filter(x => !x.paid).map(x => ({ k, d: x.d }))).sort((a, b) => a.d < b.d ? -1 : 1).map(x => `<div class="row"><div><b>Вноска ${esc(DOC[x.k] || '')}</b><span class="mut">${fd(x.d)}</span></div>${btn('paid', 'Платих я', c.id, 'sec', x.k + '|' + x.d)}</div>`).join('');
+const instH = c => Object.entries(c.inst || {}).flatMap(([k, L]) => L.filter(x => !x.paid).map(x => ({ k, d: x.d, a: x.a }))).sort((a, b) => a.d < b.d ? -1 : 1).map(x => `<div class="row"><div><b>Вноска ${esc(DOC[x.k] || '')}</b><span class="mut">${fd(x.d)}${x.a ? ', ' + eur(x.a) : ''}, ${dayTxt(days(x.d)).replace('изтича', 'падеж').replace('изтече', 'просрочена')}</span></div>${btn('paid', 'Платих я', c.id, 'sec', x.k + '|' + x.d)}</div>`).join('');
+/* Редове за вноските след първата: дата, сума и (при редакция) платена ли е. */
+const ordBg = i => i + (i === 2 ? '-ра' : '-та');
+const instRowsH = (rows, edit) => rows.length ? `<b>Следващи вноски</b>${rows.map((r, i) => `<div class="f2 irow" style="margin:6px 0">
+  <label>${ordBg(i + 2)} вноска<input type="date" data-k="d" aria-label="Дата на ${ordBg(i + 2)} вноска" value="${esc(r.d || '')}"></label>
+  <label>Сума, €<input type="text" inputmode="decimal" data-k="a" aria-label="Сума на ${ordBg(i + 2)} вноска" value="${r.a ? esc(String(r.a).replace('.', ',')) : ''}"></label>
+  ${edit ? `<label style="grid-column:1/-1;display:flex;gap:8px;align-items:center"><input type="checkbox" data-k="p" ${r.paid ? 'checked' : ''} style="width:auto"> Платена</label>` : ''}</div>`).join('')}` : '';
+const instRows = () => $$('.irow', dlg).map(r => ({ d: $('[data-k=d]', r).value, a: Math.max(0, num($('[data-k=a]', r).value) || 0), paid: !!$('[data-k=p]', r)?.checked })).sort((a, b) => a.d < b.d ? -1 : 1);
+const o0 = f => num(f.elements.cost?.value) || 0;
+function instBad(R, n, start, end) {
+  const L = R.map(x => x.d);
+  if (L.some(d => !isDate(d)) || L.length !== n - 1) { toast('Въведи датите на всички вноски.'); return true; }
+  if (L.some(d => (end && d >= end) || (start && d <= start))) { toast('Вноските трябва да са между началото и края.'); return true; }
+  if (new Set(L).size !== L.length) { toast('Две вноски са с една и съща дата.'); return true; }
+  return false;
+}
+/* Кратко описание: цяла или на вноски, колко са платени и коя е следващата. */
+function instSum(c, k = 'go') {
+  const L = c.inst?.[k];
+  if (!Array.isArray(L)) return '';
+  if (!L.length) return 'Платена наведнъж (цяла)';
+  const paid = L.filter(x => x.paid).length + 1, nx = L.filter(x => !x.paid).sort((a, b) => a.d < b.d ? -1 : 1)[0];
+  return `На ${L.length + 1} вноски, платени ${paid} от ${L.length + 1}` + (nx ? `<br>Следваща вноска: <b style="display:inline">${fd(nx.d)}${nx.a ? ', ' + eur(nx.a) : ''}</b>` : '<br>Всички вноски са платени');
+}
+/* Вноските на ръка, без нова снимка на полицата. */
+A.inst = (id, k = 'go') => {
+  const c = car(id), L = (c.inst?.[k] || []).slice().sort((a, b) => a.d < b.d ? -1 : 1), end = c.due?.[k], start = isDate(end) ? addMonths(end, -12) : '';
+  const opts = { 1: 'Цяла (платена наведнъж)', 2: '2 вноски', 3: '3 вноски', 4: '4 вноски', 12: '12 вноски' }, n0 = Array.isArray(c.inst?.[k]) ? L.length + 1 : 1;
+  form('Вноски: ' + DOC[k], [['n', 'Как е платена', 'select', { opts }]], { n: String(opts[n0] ? n0 : 1) }, async o => {
+    const R = instRows();
+    if (instBad(R, +o.n, start, end)) return false;
+    (c.inst ||= {})[k] = R.map(x => ({ d: x.d, a: x.a, paid: x.paid }));
+    await save(); toast('Вноските са записани. Ще ти напомня преди всяка.');
+  }, `<div id="instL"></div><p class="mut">${isDate(end) ? `Застраховката важи до ${fd(end)}. ` : ''}Първата вноска се плаща при сключването и не се пише тук. Ще ти напомням преди всяка следваща.</p>`);
+  const f = $('form', dlg), draw = keep => {
+    const n = +f.elements.n.value;
+    $('#instL', dlg).innerHTML = instRowsH(Array.from({ length: n - 1 }, (_, i) => keep && L[i] ? L[i] : { d: start ? addMonths(start, Math.round(12 / n * (i + 1))) : '', a: '', paid: false }), true);
+  };
+  f.elements.n.addEventListener('change', () => draw(+f.elements.n.value === n0));
+  draw(true);
+};
 /* ---- документ, споделен от друго приложение ---- */
 async function sharedDoc(file) {
   if (!S.cars.length) return toast('Първо добави кола по номер, после сподели документа пак.');

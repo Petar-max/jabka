@@ -39,7 +39,7 @@ const VIGT = { ok: 'взета автоматично от BGToll', none: 'ня�
 function checksH(c) {
   const ago = c.vig ? Math.floor((Date.now() - c.vig.t) / 864e5) : 0;
   const when = c.vig ? (ago < 1 ? 'проверено днес' : ago === 1 ? 'проверено вчера' : `проверено преди ${ago} дни`) : 'още не е проверено';
-  const one = k => `<div class="row"><div><b>${DOC[k]}</b><span class="mut">${isDate(c.due?.[k]) ? 'до ' + fd(c.due[k]) + ', ' + leftT(c.due[k]) : 'няма дата'}${c.chk?.[k] ? `<br>${c.how?.[k] ? 'от ' + DSRC[c.how[k]] + ', ' : ''}записано ${fd(c.chk[k])}` : ''}</span></div>${btn('doc', isDate(c.due?.[k]) ? 'Обнови' : 'Снимай документ', c.id, isDate(c.due?.[k]) || k === 'casco' ? 'sec' : '', k)}</div>`;
+  const one = k => `<div class="row"><div><b>${DOC[k]}</b><span class="mut">${isDate(c.due?.[k]) ? 'до ' + fd(c.due[k]) + ', ' + leftT(c.due[k]) : 'няма дата'}${c.chk?.[k] ? `<br>${c.how?.[k] ? 'от ' + DSRC[c.how[k]] + ', ' : ''}записано ${fd(c.chk[k])}` : ''}${k === 'go' && instSum(c) ? '<br>' + instSum(c) : ''}</span></div><div class="acts" style="margin:0">${btn('doc', isDate(c.due?.[k]) ? 'Обнови' : 'Снимай документ', c.id, isDate(c.due?.[k]) || k === 'casco' ? 'sec' : '', k)}${k === 'go' && isDate(c.due?.go) ? btn('inst', 'Вноски', c.id, 'sec', 'go') : ''}</div></div>`;
   const man = !c.demo && isDate(c.due?.vignette) && c.due.vignette !== c.vig?.to;
   return `<h2>Документи и справки</h2><div class="row"><div><b>Винетка</b><span class="mut">${isDate(c.due?.vignette) ? 'до ' + fd(c.due.vignette) + (man ? ', въведена на ръка' : '') : 'няма дата'}${c.demo ? '<br>примерна кола, без справка' : c.plate ? '<br>BGToll: ' + (c.vig ? `${VIGT[c.vig.s] || ''}, ${when}` : when) : ''}</span></div><div class="acts" style="margin:0">${c.demo || !c.plate ? '' : btn('vig', 'Провери в BGToll', c.id)}${btn('vigSet', 'Промени датата', c.id, c.demo || !c.plate ? '' : 'sec')}</div></div>${one('go')}${instH(c)}${one('inspection')}${one('casco')}${c.vin?.length === 17 ? `<div class="row"><div><b>Справка по VIN</b><span class="mut">преглед и километри от ИААА${c.regKm ? '<br>отчетени ' + kmf(c.regKm) : ''}</span></div>${btn('evin', 'Отвори', c.id, 'sec', 'car|' + c.id)}</div>` : ''}`;
 }
@@ -146,14 +146,15 @@ function qInfo(c, k) {
   if (!isDate(to)) return v?.s === 'exempt' ? { cls: 'ok', h: '<b class="lt">Освободена</b>' } : v?.s === 'none' ? { cls: 'bad', h: '<b class="lt">Няма валидна</b>' } : { cls: '', h: 'Няма данни<br>натисни за проверка' };
   const n = days(to), src = k === 'vignette' && v?.s === 'ok' && v.to === to ? 'BGToll' : c.demo ? 'пример' : c.how?.[k] ? DSRC[c.how[k]] : '';
   const from = k === 'vignette' && v?.to === to && isDate(v.from) ? 'от ' + fd(v.from) + ' ' : '';
-  return { cls: n < 0 ? 'bad' : n <= 30 ? 'warn' : 'ok', h: `${from}до ${fd(to)}<br><b class="lt">${leftT(to)}</b>${src ? '<br>' + src : ''}` };
+  const nx = k === 'go' ? (c.inst?.go || []).filter(x => !x.paid).sort((a, b) => a.d < b.d ? -1 : 1)[0] : null, iw = nx && days(nx.d) <= 7;
+  return { cls: n < 0 ? 'bad' : n <= 30 || iw ? 'warn' : 'ok', h: `${from}до ${fd(to)}<br><b class="lt">${leftT(to)}</b>${nx ? '<br>вноска ' + fd(nx.d) : k === 'go' && Array.isArray(c.inst?.go) ? '<br>цяла' : ''}${src ? '<br>' + src : ''}` };
 }
 function quickH(c) {
   const t = (act, icn, label, i) => `<button class="tile" data-act="${act}" data-id="${esc(c.id)}">${ic(icn)}<span>${label}<small class="qs ${i.cls}">${i.h}</small></span></button>`;
   return `<h2>Провери онлайн</h2><div class="tiles q4">${t('qIns', 'ok', 'Преглед', qInfo(c, 'inspection'))}${t('qGo', 'shield', 'Застраховка', qInfo(c, 'go'))}${t('qVig', 'road', 'Винетка', qInfo(c, 'vignette'))}${t('fines', 'fine', 'Глоби', { cls: '', h: 'портал на МВР' })}<a class="tile" href="#/zone" style="grid-column:1/-1">${ic('park')}<span>Синя зона<small class="qs">плати паркинг с SMS</small></span></a></div>`;
 }
 // Записаните данни най-горе в прозореца за справка.
-const savedH = (c, k) => { const i = qInfo(c, k); return `<div class="card qs ${i.cls}" style="margin-bottom:12px"><b>Записано в приложението</b><br>${i.h}${c.chk?.[k] ? '<br>записано на ' + fd(c.chk[k]) : ''}</div>`; };
+const savedH = (c, k) => { const i = qInfo(c, k), s = k === 'go' ? instSum(c) : ''; return `<div class="card qs ${i.cls}" style="margin-bottom:12px"><b>Записано в приложението</b><br>${i.h}${c.chk?.[k] ? '<br>записано на ' + fd(c.chk[k]) : ''}${s ? '<br>' + s : ''}${k === 'go' && isDate(c.due?.go) ? `<div class="acts" style="margin:8px 0 0">${btn('inst', 'Вноски', c.id, 'sec', 'go')}</div>` : ''}</div>`; };
 const needPlate = id => { const c = car(id); if (c?.plate) return c; toast('Първо добави регистрационния номер.'); A.carEdit(id); return null; };
 // Преглед: валидност + пунктове наблизо (като картата за гумаджии)
 A.qIns = id => { location.hash = '#/gtp/' + id; };
