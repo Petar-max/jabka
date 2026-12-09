@@ -209,3 +209,22 @@ A.tyreSet = id => {
   f.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { f.elements[b.dataset.pick].value = b.dataset.v; });
 };
 A.evGo = () => { mapKind = 'ev'; location.hash = '#/map'; render(); };
+/* Масло в скоростната кутия: вид кутия, кога е сменено, след колко км да напомня, литри и масло. */
+A.gearSet = id => {
+  const c = car(id), g = c.gear || {}, t0 = g.t || (c.gearT || 'manual');
+  form('Масло в скоростната кутия', [['t', 'Вид кутия', 'select', { opts: GBOX }], ['km', 'Сменено при (км)', 'num', { req: 1, half: 1 }], ['date', 'Сменено на дата', 'date', { half: 1, max: today() }], ['every', 'Напомни ми след', 'select', { half: 1, opts: { 20000: '20 000 км', 40000: '40 000 км', 60000: '60 000 км' } }], ['l', 'Колко литра', 'num', { half: 1 }], ['oil', 'Какво масло е сложено', 'text']],
+    { t: t0, km: g.km || '', date: g.date || today(), every: String(g.every || (t0 === 'manual' ? 60000 : 40000)), l: g.l || '', oil: g.oil || '' }, async v => {
+      if (!(v.km > 0 && v.km < 2e6)) { toast('Въведи километрите при смяната.'); return false; }
+      if (v.date && (!isDate(v.date) || v.date > today())) { toast('Провери датата на смяната.'); return false; }
+      const km = Math.round(v.km), per = +v.every || 40000;
+      c.gear = { t: v.t, km, date: v.date, every: per, l: v.l > 0 && v.l < 30 ? v.l : 0, oil: v.oil };
+      if (km >= (c.km || 0)) { c.km = km; if (v.date) c.kmDate = v.date; }
+      await save(); toast('Записано. Следваща смяна на маслото на кутията при ' + kmf(km + per) + '.');
+    }, '<div id="gearNext"></div><div id="gearRec"></div>');
+  const f = $('form', dlg), calc = () => {
+    const t = f.elements.t.value, r = gearRec(c, t), km = Math.round(num(f.elements.km.value));
+    $('#gearRec', dlg).innerHTML = gearRecH(c, t); f.elements.oil.placeholder = r.s; f.elements.l.placeholder = r.l.split(' ')[0];
+    $('#gearNext', dlg).innerHTML = km > 0 ? `<div class="note green" style="margin-top:0"><b>Следваща смяна</b><br>при ${kmf(km + +f.elements.every.value)}</div>` : '';
+  };
+  f.addEventListener('input', calc); f.addEventListener('change', calc); calc();
+};

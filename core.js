@@ -63,6 +63,8 @@ function dues(c){const o=[];
     const lvl=n<0||left<=0||n<=7||left<=500?'red':n<=30||left<=1500?'amber':'green';
     const t=[];if(nextKm)t.push(left>=0?'след '+kmf(left):'просрочено с '+kmf(-left));if(date)t.push(dayTxt(n));
     o.push({k:'oil',car:c,name:'Смяна на масло',date,n:Math.min(n,byKm),txt:t.join(' / '),nextKm,lvl})}
+  const g=c.gear;
+  if(g?.km){const nextKm=g.km+(g.every||40000),left=nextKm-(c.km||0);o.push({k:'gear',car:c,name:'Масло скоростна кутия',date:'',n:left<=0?-1:left<=1000?7:left<=3000?30:9998,txt:left>=0?'след '+kmf(left):'просрочено с '+kmf(-left),nextKm,lvl:left<=0||left<=1000?'red':left<=3000?'amber':'green'})}
   return o.sort((a,b)=>a.n-b.n)}
 const dayTxt=n=>n<0?`изтече преди ${-n} ${n===-1?'ден':'дни'}`:n===0?'изтича днес':n===1?'изтича утре':`след ${n} дни`;
 const allDues=()=>S.cars.flatMap(dues).sort((a,b)=>a.n-b.n);

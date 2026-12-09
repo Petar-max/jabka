@@ -242,5 +242,54 @@ function oilRec(c) {
 function oilRecH(c) {
   const r = oilRec(c); if (!r) return '';
   return r.e ? `<p class="mut" style="margin:10px 0 0">Електрическа кола – няма двигателно масло.</p><div class="acts" style="margin-bottom:0">${btn('evGo', 'Зарядни станции наблизо', '', '')}</div>`
-    : `<div class="note green" style="margin:10px 0 0"><b>Препоръчано масло: ${esc(r.v)}</b><br>Одобрение: ${esc(r.s)}<br><span class="mut">Точното масло за двигателя е в сервизната книжка${c.year && c.fuel ? '' : '. Въведи година и гориво за по-точна препоръка'}.</span></div>`;
+    : `<div class="note green" style="margin:10px 0 0"><b>Препоръчано масло: ${esc(r.v)}</b><br>Одобрение: ${esc(r.s)}<br>${oilCap(c) ? `Количество (с филтъра): обичайно ${esc(oilCap(c))} л, според двигателя<br>` : ""}${c.oil?.l ? `<b>Ти слагаш: ${esc(String(c.oil.l).replace(".", ","))} л</b><br>` : ""}<span class="mut">Точното масло за двигателя е в сервизната книжка${c.year && c.fuel ? '' : '. Въведи година и гориво за по-точна препоръка'}.</span></div>`;
+}
+/* Обичайно количество двигателно масло с филтъра, в литри: 'бензин|дизел'. Зависи от двигателя. */
+const OILCAP = {
+  'Volkswagen|Golf': '3,6–5,7|4,3–5,2', 'Volkswagen|Passat': '3,6–5,7|4,3–5,5', 'Volkswagen|Polo': '2,8–4,0|3,6–4,3', 'Volkswagen|Tiguan': '4,0–5,7|4,3–5,5', 'Volkswagen|Touran': '3,6–4,7|4,3–4,6', 'Volkswagen|Caddy': '3,6–4,5|4,3–4,6', 'Volkswagen|Touareg': '6,8–8,5|7,0–8,2', 'Volkswagen|Transporter': '4,5–5,7|5,5–7,0',
+  'Skoda|Octavia': '3,6–5,7|4,3–5,2', 'Skoda|Fabia': '2,8–4,0|3,6–4,3', 'Skoda|Superb': '3,6–5,7|4,3–5,5', 'Skoda|Kodiaq': '4,0–5,7|4,3–5,5', 'Skoda|Rapid': '2,8–4,0|3,6–4,3',
+  'Seat|Leon': '3,6–5,7|4,3–5,2', 'Seat|Ibiza': '2,8–4,0|3,6–4,3',
+  'Audi|A3': '3,6–5,7|4,3–5,2', 'Audi|A4': '4,0–6,4|4,3–6,7', 'Audi|A6': '4,6–6,4|5,2–8,0', 'Audi|Q5': '4,6–6,4|5,2–7,5', 'Audi|Q7': '6,4–8,5|7,0–8,5',
+  'BMW|1 серия': '4,25–5,0|5,0–5,2', 'BMW|3 серия': '4,25–6,5|5,0–5,7', 'BMW|5 серия': '4,25–6,5|5,2–7,5', 'BMW|X3': '4,25–6,5|5,2–7,5', 'BMW|X5': '5,0–8,5|5,2–8,0',
+  'Mercedes-Benz|A': '4,5–5,8|4,5–6,0', 'Mercedes-Benz|C': '5,5–6,5|6,0–7,5', 'Mercedes-Benz|E': '5,5–8,0|6,5–8,0', 'Mercedes-Benz|ML': '6,5–8,0|7,0–8,5', 'Mercedes-Benz|GLE': '6,5–8,0|7,0–8,5', 'Mercedes-Benz|Vito': '6,5–8,0|6,5–8,5', 'Mercedes-Benz|Sprinter': '|8,5–11,5',
+  'Opel|Astra': '3,5–4,5|4,5–5,4', 'Opel|Corsa': '3,0–4,0|3,2–4,5', 'Opel|Insignia': '4,0–5,0|4,5–5,7',
+  'Ford|Focus': '4,1–4,3|3,8–5,6', 'Ford|Fiesta': '3,75–4,1|3,8–4,0', 'Ford|Mondeo': '4,1–5,4|5,5–6,1', 'Ford|Kuga': '4,1–5,4|5,5–6,1', 'Ford|Transit': '|6,2–7,0',
+  'Renault|Clio': '3,6–4,8|4,5–4,8', 'Renault|Megane': '4,3–5,2|4,5–5,6', 'Renault|Captur': '3,6–4,8|4,5–4,8', 'Dacia|Logan': '3,6–4,8|4,5–4,8', 'Dacia|Sandero': '3,6–4,8|4,5–4,8', 'Dacia|Duster': '4,3–5,0|4,5–5,6',
+  'Peugeot|206': '3,2–4,25|3,75–4,25', 'Peugeot|207': '3,2–4,25|3,75–4,25', 'Peugeot|208': '3,2–4,25|3,75–4,25', 'Peugeot|307': '3,5–4,25|3,75–5,25', 'Peugeot|308': '3,5–4,25|3,75–5,25', 'Peugeot|3008': '3,5–4,25|3,75–5,25', 'Citroen|C3': '3,2–4,25|3,75–4,25', 'Citroen|C4': '3,5–4,25|3,75–5,25',
+  'Toyota|Corolla': '3,7–4,4|4,8–6,3', 'Toyota|Auris': '3,7–4,4|4,8–6,3', 'Toyota|Yaris': '3,1–4,2|3,9', 'Toyota|RAV4': '4,2–4,6|5,9–6,3', 'Toyota|Avensis': '4,2|5,9', 'Toyota|C-HR': '4,2–4,4|',
+  'Hyundai|i20': '3,3–3,6|5,3', 'Hyundai|i30': '3,6–4,8|5,3', 'Hyundai|Tucson': '4,0–4,8|5,9', 'Kia|Rio': '3,3–3,6|5,3', 'Kia|Ceed': '3,6–4,8|5,3', 'Kia|Sportage': '4,0–4,8|5,9',
+  'Nissan|Qashqai': '4,3–4,6|4,5–5,5', 'Nissan|Juke': '4,3–4,6|4,5', 'Mazda|3': '4,2–4,5|5,1', 'Mazda|6': '4,2–4,5|5,1', 'Mazda|CX-5': '4,2–4,5|5,1', 'Honda|Civic': '3,5–4,2|5,1', 'Honda|CR-V': '3,7–4,4|5,1',
+  'Fiat|Punto': '2,8–3,1|3,9', 'Fiat|Panda': '2,8–3,1|3,0', 'Fiat|500': '2,8–3,1|3,0', 'Suzuki|Swift': '3,1|', 'Suzuki|Vitara': '3,6|4,7', 'Volvo|XC60': '5,9|5,9', 'Volvo|XC90': '5,9|5,9', 'Lada|Niva': '3,75|'
+};
+function oilCap(c) { const k = carKey(OILCAP, c); if (!k) return ''; const [p, d] = OILCAP[k].split('|'); return /Дизел/.test(c.fuel || '') ? d : !c.fuel ? [p, d].filter(Boolean).join(' (бензин) / ') + (p && d ? ' (дизел)' : '') : p; }
+
+/* ---- масло в скоростната кутия ---- */
+const GBOXS = { manual: 'ръчна', auto: 'автоматична', dct: 'DSG / двоен съединител', cvt: 'вариатор (CVT)' };
+const GBOX = { manual: 'Ръчна', auto: 'Автоматична', dct: 'Робот с двоен съединител (DSG, PowerShift, EDC)', cvt: 'Вариатор (CVT)' };
+function gearRec(c, t) {
+  const mk = carMake(c.make), P = (s, l) => ({ s, l });
+  const G = {
+    vw: { manual: P('VW G 052 171 / G 060 726 (75W)', '1,7–2,3 л'), auto: P('VW G 055 025 (ATF)', '7–9 л при пълна смяна, 4–5 л при частична'), dct: P('VW G 052 182 (DSG 6, мокър) / G 052 512 (DSG 7, сух)', '5,2 л (DSG 6) / 1,7 л (DSG 7)'), cvt: P('VW G 052 180 (Multitronic)', '7–8 л') },
+    bmw: { manual: P('BMW MTF-LT-2 / MTF-LT-3', '1,0–1,5 л'), auto: P('ZF Lifeguard 6 (6HP) / ZF Lifeguard 8 (8HP)', '7–9 л при пълна смяна'), dct: P('BMW DCTF-1', '6,5 л') },
+    mb: { manual: P('MB 235.10 (75W-80)', '1,5–2,0 л'), auto: P('MB 236.14 (7G-Tronic) / MB 236.17 (9G-Tronic)', '6–9 л при пълна смяна'), dct: P('MB 236.21 (7G-DCT)', '5,5 л') },
+    opel: { manual: P('GM 1940004 (75W-85)', '1,6–2,0 л'), auto: P('Dexron VI', '6–8 л при пълна смяна') },
+    ford: { manual: P('Ford WSS-M2C200-D2 (75W)', '1,9–2,0 л'), auto: P('Ford Mercon LV', '6–8 л при пълна смяна'), dct: P('Ford WSS-M2C936-A (PowerShift)', '1,7 л (сух) / 6,5 л (мокър)') },
+    ren: { manual: P('Elf Tranself NFJ 75W-80', '2,0–2,5 л'), auto: P('Elf Renaultmatic D3 / Nissan Matic-S', '6–7 л'), dct: P('Elf Tranself DCT (EDC)', '1,8–2,0 л'), cvt: P('Nissan CVT NS-2 / NS-3', '6,5–8 л') },
+    psa: { manual: P('Total Transmission BV 75W-80', '1,9–2,0 л'), auto: P('Total Fluid AT42 / AISIN AW-1', '6–7 л') },
+    toy: { manual: P('Toyota MTF LV 75W', '1,8–2,4 л'), auto: P('Toyota ATF WS', '6–8 л'), cvt: P('Toyota CVT Fluid FE', '6,5–7,5 л') },
+    hon: { manual: P('Honda MTF', '1,5–2,0 л'), auto: P('Honda ATF DW-1', '3–4 л при частична смяна'), cvt: P('Honda HCF-2', '3,5–4 л') },
+    hk: { manual: P('API GL-4 75W-85', '1,6–2,0 л'), auto: P('Hyundai/Kia ATF SP-IV', '6–7 л'), dct: P('SAE 70W API GL-4 (DCT)', '1,6–2,0 л'), cvt: P('Hyundai/Kia CVT Fluid', '6–7 л') },
+    maz: { manual: P('Mazda 75W-80', '1,8–2,3 л'), auto: P('Mazda ATF FZ', '7–8 л') },
+    vol: { manual: P('Volvo 75W-80', '1,9 л'), auto: P('Volvo ATF 3309 / AW-1', '7 л') },
+    fiat: { manual: P('Tutela ZC 75 Synth / Tutela Transmission Gear Synth', '1,7–2,0 л'), auto: P('Tutela ATF', '6–7 л'), dct: P('Tutela Transmission DCT', '1,8–2,0 л') }
+  }, M = { Volkswagen: 'vw', Audi: 'vw', Skoda: 'vw', Seat: 'vw', Cupra: 'vw', BMW: 'bmw', Mini: 'bmw', 'Mercedes-Benz': 'mb', Smart: 'mb', Opel: 'opel', Chevrolet: 'opel', Ford: 'ford', Renault: 'ren', Dacia: 'ren', Nissan: 'ren', Peugeot: 'psa', Citroen: 'psa', DS: 'psa', Toyota: 'toy', Lexus: 'toy', Honda: 'hon', Hyundai: 'hk', Kia: 'hk', Mazda: 'maz', Volvo: 'vol', Fiat: 'fiat', 'Alfa Romeo': 'fiat', Lancia: 'fiat', Jeep: 'fiat', Abarth: 'fiat' };
+  const D = { manual: P('API GL-4 75W-80 / 75W-90', '1,5–2,5 л'), auto: P('ATF по спецификацията на производителя', '6–9 л при пълна смяна'), dct: P('течност за двоен съединител по спецификацията на производителя', '1,7–6,5 л'), cvt: P('CVT течност на производителя', '5–8 л') };
+  return (G[M[mk]] || {})[t] || D[t];
+}
+function gearRecH(c, t) { const r = gearRec(c, t); return r ? `<div class="note green" style="margin:10px 0 0"><b>Препоръчано за кутия: ${esc(GBOXS[t])}</b><br>Масло: ${esc(r.s)}<br>Количество: ${esc(r.l)}<br><span class="mut">Точното е в сервизната книжка или по кода на кутията.</span></div>` : ''; }
+function gearCard(c) {
+  if (/Електр/.test(c.fuel || '')) return '';
+  const g = c.gear; if (!g?.km) return `<button class="row nav" style="width:100%;text-align:left;font-weight:600" data-act="gearSet" data-id="${esc(c.id)}">${ic('oil')}<div>Запиши смяна на масло в скоростната кутия</div></button>`;
+  const next = g.km + (g.every || 40000), left = next - (c.km || 0), pc = Math.max(0, Math.min(100, left / (g.every || 40000) * 100)), lvl = left <= 0 ? 'red' : left <= 2000 ? 'amber' : 'green';
+  return `<div class="card"><div style="display:flex;gap:10px;align-items:center;font-size:20px;font-weight:600">${ic('oil')}<span>${left >= 0 ? kmf(left) + ' до масло на кутията' : 'Маслото на кутията е просрочено с ' + kmf(-left)}</span></div><div class="prog ${lvl}"><i style="width:${pc}%"></i></div><p class="mut" style="margin:10px 0 0">Кутия: ${esc(GBOXS[g.t] || '')}. Следваща смяна при ${kmf(next)}. Последна: ${kmf(g.km)}${isDate(g.date) ? ', ' + fd(g.date) : ''}${g.l ? ', ' + esc(String(g.l).replace('.', ',')) + ' л' : ''}${g.oil ? ', ' + esc(g.oil) : ''}</p>${gearRecH(c, g.t || 'manual')}<div class="acts" style="margin-bottom:0">${btn('gearSet', 'Смених маслото на кутията', c.id)}</div></div>`;
 }
