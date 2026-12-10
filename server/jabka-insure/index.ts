@@ -44,7 +44,7 @@ Deno.serve(async (req) => {
     .filter((p: any) => typeof p?.b64 === "string" && p.b64.length < 1_600_000 && /^[A-Za-z0-9+/=]+$/.test(p.b64))
     .map((p: any, i: number) => ({ name: `talon-${i + 1}.jpg`, content: p.b64 }));
 
-  const key = Deno.env.get("BREVO_API_KEY"), sender = Deno.env.get("JABKA_SENDER");
+  const key = Deno.env.get("BREVO_API_KEY") || Deno.env.get("jabka"), sender = Deno.env.get("JABKA_SENDER");
   if (!key || !sender) return out({ error: "not_configured" }, 503);
   if (b.dry) return out({ ok: true, dry: true, to: idx.map((i) => INS[i][0]), photos: photos.length });
 
@@ -65,7 +65,8 @@ Deno.serve(async (req) => {
     subject,
     htmlContent: html,
     textContent: text + `\n\n--\nИзпратено от „Жабката“ от името на клиента. Отговорете на ${email}${phone ? ", тел. " + phone : ""}.`,
-    messageVersions: idx.map((i) => ({ to: [{ email: INS[i][1], name: INS[i][0] }] })),
+    // test: само до подателя (собственика), не до застрахователите
+    messageVersions: b.test ? [{ to: [{ email: sender }] }] : idx.map((i) => ({ to: [{ email: INS[i][1], name: INS[i][0] }] })),
   };
   if (photos.length) msg.attachment = photos;
   const r = await fetch("https://api.brevo.com/v3/smtp/email", {
@@ -74,6 +75,6 @@ Deno.serve(async (req) => {
     body: JSON.stringify(msg),
   });
   if (!r.ok) { console.error("brevo", r.status, await r.text()); return out({ error: "send_failed" }, 502); }
-  await db.from("jabka_sends").insert({ email, ip_hash: ip, kind, recipients: idx.length });
-  return out({ ok: true, sent: idx.map((i) => INS[i][0]) });
+  if (!b.test) await db.from("jabka_sends").insert({ email, ip_hash: ip, kind, recipients: idx.length });
+  return out({ ok: true, test: !!b.test, sent: b.test ? ["тест"] : idx.map((i) => INS[i][0]) });
 });
