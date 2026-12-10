@@ -271,7 +271,7 @@ A.taxCalc = id => {
 /* Купи застраховка: онлайн от застрахователите (сайтовете им), без посредник. */
 const INSURERS = [['Булстрад', 'https://www.bulstrad.bg/'], ['ДЗИ', 'https://www.dzi.bg/'], ['Алианц', 'https://www.allianz.bg/'], ['Дженерали', 'https://www.generali.bg/'], ['Армеец', 'https://www.armeec.bg/'], ['Лев Инс', 'https://www.lev-ins.com/bg'], ['Евроинс', 'https://www.euroins.bg/'], ['Бул Инс', 'https://www.bulins.com/'], ['ОЗК', 'https://www.ozk.bg/'], ['Уника', 'https://www.uniqa.bg/']];
 A.buyIns = id => { const c = car(id); navigator.clipboard?.writeText(c.plate || '').catch(() => { });
-  show(`<h2 style="margin-top:0">Купи „Гражданска отговорност“</h2><p>Избери застраховател – отваря се неговият сайт, където сключваш полицата онлайн. ${c.plate ? 'Номерът ' + plateH(c.plate) + ' е копиран.' : ''}</p><div class="ins">${INSURERS.map(([n, u]) => `<a class="btn sec" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(n)}</a>`).join('')}</div><p class="mut">Цената зависи от колата, възрастта ти и града – сравни 2–3 оферти. За плащането ще ти трябват талонът и данните ти. След това снимай полицата в „Застраховка“ и приложението ще ти напомня за вноските.</p><div class="acts">${btn('close', 'Затвори')}</div>`); };
+  show(`<h2 style="margin-top:0">Купи „Гражданска отговорност“</h2><p>Избери застраховател – отваря се неговият сайт, където сключваш полицата онлайн. ${c.plate ? 'Номерът ' + plateH(c.plate) + ' е копиран.' : ''}</p><div class="acts">${btn('goAsk', 'Поискай оферта от всички', c.id, '')}</div><p class="mut" style="margin-top:0">Едно запитване до всички застрахователи – отговарят ти на телефона или имейла. Или избери сам:</p><div class="ins">${INSURERS.map(([n, u]) => `<a class="btn sec" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(n)}</a>`).join('')}</div><p class="mut">Цената зависи от колата, възрастта ти и града – сравни 2–3 оферти. За плащането ще ти трябват талонът и данните ти. След това снимай полицата в „Застраховка“ и приложението ще ти напомня за вноските.</p><div class="acts">${btn('close', 'Затвори')}</div>`); };
 A.buyVig = id => { const c = car(id); navigator.clipboard?.writeText(c.plate || '').catch(() => { });
   show(`<h2 style="margin-top:0">Купи винетка</h2><p>Купувай само от официалния оператор BGToll – така няма надценка.</p><div class="acts">${ext(['Купи онлайн в BGToll', 'https://web.bgtoll.bg/'], '')}${ext(['Приложение BG TOLL', 'https://www.bgtoll.bg/'])}</div><p class="mut">${c.plate ? 'Номерът е копиран – постави го на сайта. ' : ''}Може и на каса: бензиностанции и пунктовете на BGToll. Има еднодневна, уикенд, седмична, месечна, тримесечна и годишна винетка. След покупката натисни „Винетка“ в „Провери онлайн“ – датата се взима сама.</p><div class="acts">${btn('close', 'Затвори')}</div>`); };
 /* Плащане на данъка: само през официални места. ЕГН се въвежда там, приложението не го пази. */
@@ -338,50 +338,66 @@ function nearBatt(el) {
   <p class="mut" style="margin:10px 0 6px">Още на картата:</p><div class="ins">${['магазин за акумулатори', 'акумулаторен център', 'автомобилни акумулатори', 'авточасти'].map(q => ext([q[0].toUpperCase() + q.slice(1), gmap(q, P)])).join('')}</div><p class="mut">Списъкът е от © OpenStreetMap и не е пълен. Цената и наличността провери по телефона.</p>`;
 }
 A.battLocate = async () => { try { mapPos = await locate(); const n = $('#near', dlg); if (n) nearBatt(n); } catch (e) { toast(e.message); } };
-/* Каско: едно запитване до застрахователите; те отговарят с оферта през линк, който влиза в „Оферти“. */
+/* Запитване за оферти до застрахователите (каско и гражданска): отговарят по телефон/имейл на клиента или с линк, който влиза в „Оферти“. */
 const CASCO_INS = [['Алианц', 'office@allianz.bg'], ['Бул Инс', 'zastrahovam@bulins.bg'], ['Евроинс', 'contact@euroins.com'], ['Лев Инс', 'info@lev-ins.com'], ['ОЗК', 'headoffice@ozk.bg'], ['Уника', 'info@uniqa.bg'], ['Булстрад', '', 'https://online.bulstrad.bg/casco'], ['ДЗИ', '', 'https://www.dzi.bg/'], ['Дженерали', '', 'https://www.generali.bg/'], ['Армеец', '', 'https://www.armeec.bg/']];
+const GO_WEB = { 'Булстрад': 'https://www.bulstrad.bg/' };
+const INSK = { casco: { w: 'каско', W: 'Каско', ask: 'годишна премия, самоучастие, вноски' }, go: { w: 'гражданска отговорност', W: 'Гражданска', ask: 'годишна премия и вноски' } };
+const insList = k => CASCO_INS.map(x => k === 'go' && x[2] ? [x[0], '', GO_WEB[x[0]] || x[2]] : x);
+const insOK = (o, need) => { if (need && !(o.value > 0)) { toast('Въведи стойността на колата.'); return false; } if (!/\d{6,}|@/.test(o.contact || '')) { toast('Напиши телефон или имейл – там ще ти отговорят застрахователите.'); return false; } return true; };
+const insMake = async (c, k, o, rows) => {
+  const cn = [c.make, c.model, c.year, c.fuel, c.kw ? c.kw + ' kW' : ''].filter(Boolean).join(' ') || carName(c);
+  const det = [`Кола: ${cn}`, c.vin ? `VIN: ${c.vin}` : '', c.plate ? `Рег. номер: ${c.plate}` : '', ...rows, `Отговор на: ${o.contact}`, o.note].filter(Boolean).join('\n');
+  const r = { id: uid(), kind: k, title: INSK[k].W + ' – ' + carName(c), carId: c.id, city: o.city, note: det, contact: o.contact, photos: await addPhotos(o.photos), offers: [], sent: [], date: today() };
+  S.requests.push(r); await save(); setTimeout(() => { location.hash = '#/req/' + r.id; setTimeout(() => A.cascoSend(r.id), 350); });
+};
+const insBtn = () => { const sb = $('form', dlg).querySelector('button:not([type=button]):not([data-act])'); if (sb) sb.textContent = 'Напред: изпрати до застрахователите'; };
+const CONTACT = ['contact', 'Телефон или имейл – там ще ти отговорят', 'text', { req: 1 }];
 A.casco = id => {
   const c = car(id);
-  form('Запитване за каско', [['photos', 'Снимка на талона (по избор)', 'photos'], ['value', 'Пазарна стойност на колата, €', 'num', { req: 1, half: 1 }], ['km', 'Километри', 'num', { half: 1 }], ['cover', 'Покритие', 'select', { opts: { 'Пълно каско': 'Пълно каско', 'Частично каско (кражба и тотална щета)': 'Частично (кражба и тотална щета)' } }], ['service', 'Ремонт при щета', 'select', { half: 1, opts: { 'в официален сервиз': 'В официален сервиз', 'в доверен сервиз': 'В доверен сервиз', 'по експертна оценка': 'По експертна оценка' } }], ['pay', 'Плащане', 'select', { half: 1, opts: { 'наведнъж': 'Наведнъж', 'на 2 вноски': 'На 2 вноски', 'на 4 вноски': 'На 4 вноски' } }], ['age', 'Възраст на водача', 'num', { half: 1 }], ['exp', 'Шофьорски стаж (години)', 'num', { half: 1 }], ['claims', 'Щети последните 3 г.', 'select', { half: 1, opts: { 'няма': 'Няма', '1': '1', '2 и повече': '2 и повече' } }], ['city', 'Град', 'text', { half: 1 }], ['contact', 'Телефон или имейл за отговор', 'text'], ['note', 'Още (аларма, гараж, допълнително оборудване…)', 'area']],
-    { km: c.km || '', city: S.settings.city || '', claims: 'няма' }, async o => {
-      if (!(o.value > 0)) { toast('Въведи стойността на колата.'); return false; }
-      const cn = [c.make, c.model, c.year, c.fuel].filter(Boolean).join(' ') || carName(c);
-      const det = [`Кола: ${cn}`, c.vin ? `VIN: ${c.vin}` : '', c.plate ? `Рег. номер: ${c.plate}` : '', `Стойност: ${o.value} €`, o.km ? `Километри: ${o.km}` : '', `${o.cover}, ремонт ${o.service}, плащане ${o.pay}`, o.age ? `Водач: ${o.age} г., стаж ${o.exp || '?'} г., щети: ${o.claims}` : `Щети последните 3 г.: ${o.claims}`, o.contact ? `За връзка: ${o.contact}` : '', o.note].filter(Boolean).join('\n');
-      const r = { id: uid(), kind: 'casco', title: 'Каско – ' + carName(c), carId: id, city: o.city, note: det, photos: await addPhotos(o.photos), offers: [], sent: [], date: today() };
-      S.requests.push(r); await save(); setTimeout(() => { location.hash = '#/req/' + r.id; setTimeout(() => A.cascoSend(r.id), 350); });
+  form('Запитване за каско', [['photos', 'Снимка на талона (по избор)', 'photos'], ['value', 'Пазарна стойност на колата, €', 'num', { req: 1, half: 1 }], ['km', 'Километри', 'num', { half: 1 }], ['cover', 'Покритие', 'select', { opts: { 'Пълно каско': 'Пълно каско', 'Частично каско (кражба и тотална щета)': 'Частично (кражба и тотална щета)' } }], ['service', 'Ремонт при щета', 'select', { half: 1, opts: { 'в официален сервиз': 'В официален сервиз', 'в доверен сервиз': 'В доверен сервиз', 'по експертна оценка': 'По експертна оценка' } }], ['pay', 'Плащане', 'select', { half: 1, opts: { 'наведнъж': 'Наведнъж', 'на 2 вноски': 'На 2 вноски', 'на 4 вноски': 'На 4 вноски' } }], ['age', 'Възраст на водача', 'num', { half: 1 }], ['exp', 'Шофьорски стаж (години)', 'num', { half: 1 }], ['claims', 'Щети последните 3 г.', 'select', { half: 1, opts: { 'няма': 'Няма', '1': '1', '2 и повече': '2 и повече' } }], ['city', 'Град', 'text', { half: 1 }], CONTACT, ['note', 'Още (аларма, гараж, допълнително оборудване…)', 'area']],
+    { km: c.km || '', city: S.settings.city || '', claims: 'няма', contact: S.settings.contact || '' }, async o => {
+      if (!insOK(o, 1)) return false; S.settings.contact = o.contact;
+      await insMake(c, 'casco', o, [`Стойност: ${o.value} €`, o.km ? `Километри: ${o.km}` : '', `${o.cover}, ремонт ${o.service}, плащане ${o.pay}`, o.age ? `Водач: ${o.age} г., стаж ${o.exp || '?'} г., щети: ${o.claims}` : `Щети последните 3 г.: ${o.claims}`]);
     }, `<p class="mut">Снимката на талона (двете страни) помага на застрахователя да даде точна оферта. Данните отиват само до застрахователите, които избереш. Не пиши ЕГН – застрахователят ще го поиска при сключване.</p>${isDate(c.due?.casco) ? '<p class="mut">Каско до ' + fd(c.due.casco) + '.</p>' : ''}<div class="acts">${btn('doc', isDate(c.due?.casco) ? 'Имам каско – обнови от полицата' : 'Имам каско – снимай полицата', c.id, 'sec', 'casco')}</div>`);
-  const sb = $('form', dlg).querySelector('button:not([type=button]):not([data-act])'); if (sb) sb.textContent = 'Напред: изпрати до застрахователите';
+  insBtn();
 };
-async function cascoText(r) { const u = await link('q', { id: r.id, k: 'casco', t: r.title, c: r.city, car: '', n: r.note, s: '' }); return `Здравейте! Търся оферта за каско.\n\n${r.note}\nГрад: ${r.city}\n\nМоля, изпратете оферта (годишна премия, самоучастие, вноски) тук:\n${u}\n\nБлагодаря!`; }
+/* Гражданска: същото запитване до всички застрахователи. */
+A.goAsk = id => {
+  const c = car(id);
+  form('Оферта за гражданска от всички', [['photos', 'Снимка на талона (препоръчително)', 'photos'], ['city', 'Град (по адреса на собственика)', 'text', { req: 1, half: 1 }], ['age', 'Възраст на собственика', 'num', { half: 1 }], ['claims', 'Щети по гражданска последните 3 г.', 'select', { half: 1, opts: { 'няма': 'Няма', '1': '1', '2 и повече': '2 и повече' } }], ['pay', 'Плащане', 'select', { half: 1, opts: { 'наведнъж': 'Наведнъж', 'на 2 вноски': 'На 2 вноски', 'на 4 вноски': 'На 4 вноски' } }], ['use', 'Ползване', 'select', { opts: { 'лично': 'Лично', 'служебно': 'Служебно', 'такси / под наем': 'Такси / под наем' } }], CONTACT, ['note', 'Още (кога изтича сегашната, допълнителни покрития…)', 'area']],
+    { city: S.settings.city || '', claims: 'няма', contact: S.settings.contact || '', note: isDate(c.due?.go) ? 'Сегашната изтича на ' + fd(c.due.go) : '' }, async o => {
+      if (!insOK(o)) return false; S.settings.contact = o.contact;
+      await insMake(c, 'go', o, [o.age ? `Собственик: ${o.age} г.` : '', `Щети последните 3 г.: ${o.claims}`, `Ползване: ${o.use}, плащане ${o.pay}`]);
+    }, `<p class="mut">Цената на гражданската зависи от талона (мощност, обем), града и възрастта на собственика – затова снимката на талона помага. Не пиши ЕГН – застрахователят ще го поиска при сключване.</p>`);
+  insBtn();
+};
+async function cascoText(r) { const K = INSK[r.kind] || INSK.casco, u = await link('q', { id: r.id, k: r.kind, t: r.title, c: r.city, car: '', n: r.note, s: '' }); return `Здравейте! Търся оферта за ${K.w}.\n\n${r.note}\nГрад: ${r.city}\n\n${r.contact ? `Моля, изпратете оферта (${K.ask}) на ${r.contact}` : `Моля, изпратете оферта (${K.ask})`} или през този линк:\n${u}\n\nБлагодаря!`; }
+const insSubj = r => `Запитване за ${(INSK[r.kind] || INSK.casco).w} – ` + carName(car(r.carId));
 function cascoSendH(r) {
-  const em = CASCO_INS.filter(x => x[1]);
-  return `<h2>Изпрати до застрахователите</h2><p class="mut">${r.photos?.length ? 'Писмото тръгва през „Сподели“ заедно със снимката на талона: избери пощата си (Gmail и др.), а адресите на застрахователите се копират сами – постави ги в „До“.' : 'Отваря се пощата ти с готово писмо до всички – само натискаш „Изпрати“.'} Застрахователите отговарят с оферта през линк; отвори го тук или го постави с „Постави линк с оферта“.</p>
+  const L = insList(r.kind), em = L.filter(x => x[1]);
+  return `<h2>Изпрати до застрахователите</h2><p class="mut">${r.photos?.length ? 'Писмото тръгва през „Сподели“ заедно със снимката на талона: избери пощата си (Gmail и др.), а адресите на застрахователите се копират сами – постави ги в „До“.' : 'Отваря се пощата ти с готово писмо до всички – само натискаш „Изпрати“.'} ${r.contact ? 'Застрахователите ще ти отговорят на ' + esc(r.contact) + ' или с линк – отвори го тук или го постави с „Постави линк с оферта“.' : 'Застрахователите отговарят с оферта през линк; отвори го тук или го постави с „Постави линк с оферта“.'}</p>
   <div class="acts">${btn('cascoAll', `Изпрати до всички (${em.length}) по имейл`, r.id, '')}${btn('cascoShare', 'Сподели по друг начин', r.id, 'sec')}</div>
-  ${CASCO_INS.map(([n, e, u], i) => `<div class="row"><div><b>${esc(n)}</b><span class="mut">${e ? esc(e) : 'онлайн форма на сайта'}${r.sent?.includes('ins' + i) ? ', изпратено' : ''}</span></div>${e ? btn('cascoOne', 'Имейл', r.id, 'sec', String(i)) : btn('cascoWeb', 'Отвори сайта', r.id, 'sec', String(i))}</div>`).join('')}`;
+  ${L.map(([n, e], i) => `<div class="row"><div><b>${esc(n)}</b><span class="mut">${e ? esc(e) : 'онлайн форма на сайта'}${r.sent?.includes('ins' + i) ? ', изпратено' : ''}</span></div>${e ? btn('cascoOne', 'Имейл', r.id, 'sec', String(i)) : btn('cascoWeb', 'Отвори сайта', r.id, 'sec', String(i))}</div>`).join('')}`;
 }
 const cascoMark = async (r, ids) => { r.sent = [...new Set([...(r.sent || []), ...ids])]; await save(); render(); };
 const mailGo = u => { const a = document.createElement('a'); a.href = u; a.click(); };
-A.cascoAll = async id => { const r = rq(id), em = CASCO_INS.map((x, i) => [x, i]).filter(([x]) => x[1]); mailGo(`mailto:?bcc=${em.map(([x]) => x[1]).join(',')}&subject=${encodeURIComponent('Запитване за каско – ' + carName(car(r.carId)))}&body=${encodeURIComponent(await cascoText(r))}`); await cascoMark(r, em.map(([, i]) => 'ins' + i)); };
-A.cascoOne = async (id, i) => { const r = rq(id), x = CASCO_INS[+i]; mailGo(`mailto:${x[1]}?subject=${encodeURIComponent('Запитване за каско – ' + carName(car(r.carId)))}&body=${encodeURIComponent(await cascoText(r))}`); await cascoMark(r, ['ins' + i]); };
-A.cascoWeb = async (id, i) => { const r = rq(id), x = CASCO_INS[+i], t = await cascoText(r); try { await navigator.clipboard.writeText(t); toast('Запитването е копирано – постави го във формата на сайта.'); } catch { } window.open(x[2], '_blank', 'noopener,noreferrer'); await cascoMark(r, ['ins' + i]); };
-A.cascoShare = async id => { await shareText(await cascoText(rq(id))); };
-/* Каско със снимка на талона: имейл линкът не може да носи снимка, затова се изпраща през „Сподели“ (Gmail, Viber…), а адресите се копират. */
+/* Със снимка на талона: имейл линкът не може да носи снимка, затова се изпраща през „Сподели“ (Gmail, Viber…), а адресите се копират. */
 const cascoFiles = async r => { const f = []; for (const [i, p] of (r.photos || []).entries()) f.push(await photoFile(p, `talon-${i + 1}.jpg`)); return f; };
 const cascoMailOrShare = async (r, to, ids) => {
-  const subj = 'Запитване за каско – ' + carName(car(r.carId)), text = await cascoText(r);
+  const subj = insSubj(r), text = await cascoText(r);
   if (!r.photos?.length) { mailGo(`mailto:${to.length === 1 ? to[0] : ''}?${to.length > 1 ? 'bcc=' + to.join(',') + '&' : ''}subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(text)}`); return cascoMark(r, ids); }
   try { await navigator.clipboard.writeText(to.join(', ')); } catch { }
   toast(to.length > 1 ? 'Адресите на застрахователите са копирани – постави ги в „До“ или „Скрито копие“.' : 'Адресът ' + to[0] + ' е копиран – постави го в „До“.');
   if (await shareText(subj + '\n\n' + text, await cascoFiles(r))) await cascoMark(r, ids);
 };
-A.cascoAll = async id => { const r = rq(id), em = CASCO_INS.map((x, i) => [x, i]).filter(([x]) => x[1]); await cascoMailOrShare(r, em.map(([x]) => x[1]), em.map(([, i]) => 'ins' + i)); };
-A.cascoOne = async (id, i) => { const r = rq(id); await cascoMailOrShare(r, [CASCO_INS[+i][1]], ['ins' + i]); };
+A.cascoAll = async id => { const r = rq(id), em = insList(r.kind).map((x, i) => [x, i]).filter(([x]) => x[1]); await cascoMailOrShare(r, em.map(([x]) => x[1]), em.map(([, i]) => 'ins' + i)); };
+A.cascoOne = async (id, i) => { const r = rq(id); await cascoMailOrShare(r, [insList(r.kind)[+i][1]], ['ins' + i]); };
 A.cascoShare = async id => { const r = rq(id); await shareText(await cascoText(r), await cascoFiles(r)); };
-A.cascoWeb = async (id, i) => { const r = rq(id), x = CASCO_INS[+i], t = await cascoText(r); try { await navigator.clipboard.writeText(t); toast('Запитването е копирано – постави го във формата на сайта' + (r.photos?.length ? ' и прикачи снимката на талона.' : '.')); } catch { } window.open(x[2], '_blank', 'noopener,noreferrer'); await cascoMark(r, ['ins' + i]); };
+A.cascoWeb = async (id, i) => { const r = rq(id), x = insList(r.kind)[+i], t = await cascoText(r); try { await navigator.clipboard.writeText(t); toast('Запитването е копирано – постави го във формата на сайта' + (r.photos?.length ? ' и прикачи снимката на талона.' : '.')); } catch { } window.open(x[2], '_blank', 'noopener,noreferrer'); await cascoMark(r, ['ins' + i]); };
 /* След попълването веднага се отваря изпращането – с ясни бутони. */
 A.cascoSend = id => {
-  const r = rq(id); if (!r) return; const n = CASCO_INS.filter(x => x[1]).length, ph = r.photos?.length;
-  show(`<h2 style="margin-top:0">Изпрати запитването</h2><p>Запитването е готово${ph ? ' заедно със снимката на талона' : ''}. Избери как да го изпратиш:</p>
+  const r = rq(id); if (!r) return; const n = insList(r.kind).filter(x => x[1]).length, ph = r.photos?.length;
+  show(`<h2 style="margin-top:0">Изпрати запитването</h2><p>Запитването за ${(INSK[r.kind] || INSK.casco).w} е готово${ph ? ' заедно със снимката на талона' : ''}. Избери как да го изпратиш:</p>
   <div class="acts" style="flex-direction:column;align-items:stretch">${btn('cascoAll', `✉ По имейл до всички ${n} застрахователя`, id, '')}${btn('cascoShare', 'Сподели – Viber, WhatsApp, Gmail…', id, 'sec')}${btn('close', 'Избери застрахователи поотделно', '', 'sec')}</div>
-  <p class="mut">${ph ? 'Със снимка писмото тръгва през „Сподели“: избери пощата си, адресите на застрахователите се копират сами – постави ги в „До“.' : 'Отваря се пощата ти с готово писмо – само натискаш „Изпрати“.'} Застрахователите отговарят с оферта през линк и тя влиза тук, подредена по цена.</p>`);
+  <p class="mut">${ph ? 'Със снимка писмото тръгва през „Сподели“: избери пощата си, адресите на застрахователите се копират сами – постави ги в „До“. ' : 'Отваря се пощата ти с готово писмо – само натискаш „Изпрати“. '}Отговорът идва ${r.contact ? 'на ' + esc(r.contact) + ' или ' : ''}като оферта тук, подредена по цена.</p>`);
 };
