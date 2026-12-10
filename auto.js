@@ -384,8 +384,8 @@ async function cascoText(r) { const K = INSK[r.kind] || INSK.casco, u = await li
 const insSubj = r => `Запитване за ${(INSK[r.kind] || INSK.casco).w} – ` + carName(car(r.carId));
 function cascoSendH(r) {
   const L = insList(r.kind), em = L.filter(x => x[1]);
-  return `<h2>Изпрати до застрахователите</h2><p class="mut">${r.photos?.length ? 'Писмото тръгва през „Сподели“ заедно със снимката на талона: избери пощата си (Gmail и др.), а адресите на застрахователите се копират сами – постави ги в „До“.' : 'Отваря се пощата ти с готово писмо до всички – само натискаш „Изпрати“.'} ${r.contact ? 'Застрахователите ще ти отговорят на ' + esc(r.contact) + ' или с линк – отвори го тук или го постави с „Постави линк с оферта“.' : 'Застрахователите отговарят с оферта през линк; отвори го тук или го постави с „Постави линк с оферта“.'}</p>
-  <div class="acts">${isGmail() && !r.photos?.length ? btn('cascoGmail', `Изпрати от Gmail до всички (${em.length})`, r.id, '') : ''}${btn('cascoAll', `Изпрати до всички (${em.length}) по имейл`, r.id, isGmail() && !r.photos?.length ? 'sec' : '')}${btn('cascoShare', 'Сподели по друг начин', r.id, 'sec')}</div>
+  return `<h2>Изпрати до застрахователите</h2><p class="mut">${r.auto ? `Изпратено автоматично на ${fd(r.auto)} ` : '„Автоматично“ изпраща веднага, без да отваряш пощата. '}${r.contact ? 'Застрахователите ще ти отговорят на ' + esc(r.contact) + ' или с линк – отвори го тук или го постави с „Постави линк с оферта“.' : 'Застрахователите отговарят с оферта през линк; отвори го тук или го постави с „Постави линк с оферта“.'}</p>
+  <div class="acts">${r.auto ? '' : btn('insAuto', `Изпрати автоматично до всички (${em.length})`, r.id, '')}${isGmail() && !r.photos?.length ? btn('cascoGmail', 'От моя Gmail', r.id, 'sec') : ''}${btn('cascoAll', 'От моята поща', r.id, 'sec')}${btn('cascoShare', 'Сподели по друг начин', r.id, 'sec')}</div>
   ${L.map(([n, e], i) => `<div class="row"><div><b>${esc(n)}</b><span class="mut">${e ? esc(e) : 'онлайн форма на сайта'}${r.sent?.includes('ins' + i) ? ', изпратено' : ''}</span></div>${e ? btn('cascoOne', 'Имейл', r.id, 'sec', String(i)) : btn('cascoWeb', 'Отвори сайта', r.id, 'sec', String(i))}</div>`).join('')}`;
 }
 const cascoMark = async (r, ids) => { r.sent = [...new Set([...(r.sent || []), ...ids])]; await save(); render(); };
@@ -404,10 +404,32 @@ A.cascoOne = async (id, i) => { const r = rq(id); await cascoMailOrShare(r, [ins
 A.cascoShare = async id => { const r = rq(id); await shareText(await cascoText(r), await cascoFiles(r)); };
 A.cascoWeb = async (id, i) => { const r = rq(id), x = insList(r.kind)[+i], t = await cascoText(r); try { await navigator.clipboard.writeText(t); toast('Запитването е копирано – постави го във формата на сайта' + (r.photos?.length ? ' и прикачи снимката на талона.' : '.')); } catch { } window.open(x[2], '_blank', 'noopener,noreferrer'); await cascoMark(r, ['ins' + i]); };
 /* След попълването веднага се отваря изпращането – с ясни бутони. */
+/* Автоматично изпращане през сървъра (Brevo): писмото тръгва от „Жабката“, отговорът на застрахователя отива директно на имейла на клиента. */
+const INS_API = 'https://ubpaiygqplgsbtshogjl.supabase.co/functions/v1/jabka-insure', INS_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVicGFpeWdxcGxnc2J0c2hvZ2psIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQxNTY0NzcsImV4cCI6MjEwOTczMjQ3N30.ybLDRRun28EYUjgDeCjxi44sZNZ50HwG_z7ZnQth7Hk';
+const INS_ERR = { limit: 'Днес вече са изпратени няколко запитвания от този имейл. Опитай утре или изпрати от пощата си.', bad_input: 'Провери имейла в „Моите данни“.', not_configured: 'Автоматичното изпращане още не е включено.', send_failed: 'Пощенският сървър не прие писмото.' };
+A.insAuto = async id => {
+  const r = rq(id); if (!r) return; const em = S.settings.email || (r.contact || '').split(',')[0].trim();
+  if (!EMRE.test(em || '')) { toast('Първо добави имейла си.'); return A.me(); }
+  const b = (dlg.open ? dlg : document).querySelector('[data-act="insAuto"]'); if (b) { b.disabled = true; b.textContent = 'Изпращам…'; }
+  let res = {};
+  try {
+    const photos = []; for (const p of (r.photos || []).slice(0, 2)) { const d = await get(p); if (d) photos.push({ b64: d.split(',')[1] }); }
+    const x = await fetch(INS_API, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + INS_KEY, apikey: INS_KEY }, body: JSON.stringify({ email: em, phone: S.settings.phone || '', kind: r.kind, car: carName(car(r.carId)), text: await cascoText(r), photos }) });
+    res = await x.json().catch(() => ({ error: 'send_failed' }));
+  } catch { res = { error: 'net' }; }
+  if (res.ok) {
+    r.auto = today(); await cascoMark(r, insList(r.kind).map((x, i) => x[1] ? 'ins' + i : '').filter(Boolean));
+    show(`<h2 style="margin-top:0">Изпратено ✓</h2><p>Запитването отиде до <b>${esc(res.sent.join(', '))}</b>${r.photos?.length ? ' заедно със снимката на талона' : ''}.</p><p>Застрахователите ще ти отговорят на <b>${esc(em)}</b>${S.settings.phone ? ' или на ' + esc(S.settings.phone) : ''}. Провери и папката „Спам“. Офертите можеш да запишеш тук с „Въведи оферта“ или да отвориш линка от тях – влизат подредени по цена.</p><p class="mut">Булстрад, ДЗИ, Дженерали и Армеец нямат публичен имейл – при тях натисни „Отвори сайта“ в списъка.</p><div class="acts">${btn('close', 'Готово', '', '')}</div>`);
+    return;
+  }
+  toast((INS_ERR[res.error] || 'Няма връзка със сървъра.') + ' Изпрати от пощата си – бутонът е отдолу.');
+  if (b) { if (['not_configured', 'send_failed', 'net'].includes(res.error)) b.remove(); else { b.disabled = false; b.textContent = 'Опитай пак'; } }
+};
 A.cascoSend = id => {
   const r = rq(id); if (!r) return; const n = insList(r.kind).filter(x => x[1]).length, ph = r.photos?.length, me = S.settings.email;
-  show(`<h2 style="margin-top:0">Изпрати запитването</h2><p>Запитването за ${(INSK[r.kind] || INSK.casco).w} е готово${ph ? ' заедно със снимката на талона' : ''}.${me ? ` Изпращаш от <b>${esc(me)}</b> – там ще дойдат офертите.` : ''}</p>
-  <div class="acts" style="flex-direction:column;align-items:stretch">${isGmail() && !ph ? btn('cascoGmail', `✉ Изпрати от Gmail до всички ${n}`, id, '') + btn('cascoAll', 'Друга поща на телефона', id, 'sec') : btn('cascoAll', `✉ По имейл до всички ${n} застрахователя`, id, '')}${btn('cascoShare', 'Сподели – Viber, WhatsApp…', id, 'sec')}${btn('close', 'Избери застрахователи поотделно', '', 'sec')}</div>
-  <p class="mut">${ph ? 'Със снимка писмото тръгва през „Сподели“: избери пощата си, адресите на застрахователите вече са копирани – постави ги в „До“ и натисни „Изпрати“. ' : 'Отваря се пощата ти с готово писмо до всички – натискаш само „Изпрати“. '}Застрахователите отговарят ${r.contact ? 'на ' + esc(r.contact) + ' или ' : ''}с оферта, която влиза тук, подредена по цена.</p>`);
+  const mail = isGmail() && !ph ? btn('cascoGmail', 'Изпрати от моя Gmail', id, 'sec') + btn('cascoAll', 'От друга поща на телефона', id, 'sec') : btn('cascoAll', 'От моята поща', id, 'sec');
+  show(`<h2 style="margin-top:0">Изпрати запитването</h2><p>Запитването за ${(INSK[r.kind] || INSK.casco).w} е готово${ph ? ' заедно със снимката на талона' : ''}.${me ? ` Офертите ще дойдат на <b>${esc(me)}</b>.` : ''}</p>
+  <div class="acts" style="flex-direction:column;align-items:stretch">${btn('insAuto', `✉ Изпрати автоматично до всички ${n}`, id, '')}${mail}${btn('cascoShare', 'Сподели – Viber, WhatsApp…', id, 'sec')}${btn('close', 'Избери застрахователи поотделно', '', 'sec')}</div>
+  <p class="mut">„Автоматично“ изпраща веднага от „Жабката“ – не трябва нищо да натискаш в пощата. Застрахователите отговарят директно на ${me ? esc(me) : 'твоя имейл'}${S.settings.phone ? ' или на телефона' : ''}, а офертите записваш тук – подредени са по цена.</p>`);
 };
 A.cascoGmail = async id => { const r = rq(id), em = insList(r.kind).map((x, i) => [x, i]).filter(([x]) => x[1]); window.open(gmailU(em.map(([x]) => x[1]), insSubj(r), await cascoText(r)), '_blank', 'noopener,noreferrer'); await cascoMark(r, em.map(([, i]) => 'ins' + i)); };
