@@ -389,7 +389,7 @@ function cascoSendH(r) {
   ${L.map(([n, e], i) => `<div class="row"><div><b>${esc(n)}</b><span class="mut">${e ? esc(e) : 'онлайн форма на сайта'}${r.sent?.includes('ins' + i) ? ', изпратено' : ''}</span></div>${e ? btn('cascoOne', 'Имейл', r.id, 'sec', String(i)) : btn('cascoWeb', 'Отвори сайта', r.id, 'sec', String(i))}</div>`).join('')}`;
 }
 const cascoMark = async (r, ids) => { r.sent = [...new Set([...(r.sent || []), ...ids])]; await save(); render(); };
-const mailGo = u => { const a = document.createElement('a'); a.href = u; a.click(); };
+const mailGo = u => { if (window.natMail) return natMail(u); const a = document.createElement('a'); a.href = u; a.click(); };
 /* Със снимка на талона: имейл линкът не може да носи снимка, затова се изпраща през „Сподели“ (Gmail, Viber…), а адресите се копират. */
 const cascoFiles = async r => { const f = []; for (const [i, p] of (r.photos || []).entries()) f.push(await photoFile(p, `talon-${i + 1}.jpg`)); return f; };
 const cascoMailOrShare = async (r, to, ids) => {

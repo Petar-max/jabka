@@ -7,6 +7,15 @@ if (NATIVE) {
   download = async (n, b) => { try { if (nat('fsave', { id: await push(n, b) }) === 1) toast('Записано в „Изтегляния“: ' + n); } catch (e) { toast('Файлът не се записа: ' + e.message); } };
   shareText = async (text, files = []) => { const ids = []; for (const f of files) ids.push(await push(f.name, f)); nat('share', { text, files: ids }); return true; };
   window.open = u => { if (/^https:/.test(u)) nat('open', { u }); return null; };
+  /* Външните линкове (застрахователи, BGToll, магазини…) винаги се отварят в браузъра/приложението им. */
+  document.addEventListener('click', e => { const a = e.target.closest?.('a[href]'); if (!a) return; const h = a.href; if (/^https:/.test(h) && !h.startsWith(location.origin)) { e.preventDefault(); nat('open', { u: h }); } else if (/^mailto:/.test(h)) { e.preventDefault(); natMail(h); } }, true);
+  /* Имейл: новото приложение отваря пощата с готово писмо; по-старото не познава mailto – тогава през „Сподели“, а адресите се копират. */
+  window.natMail = async u => {
+    try { if (nat('mail', { u }) === 1) return; } catch { }
+    const m = u.match(/^mailto:([^?]*)\??(.*)$/) || [], q = new URLSearchParams(m[2] || ''), to = [decodeURIComponent(m[1] || ''), q.get('bcc') || '', q.get('cc') || ''].join(',').split(',').map(x => x.trim()).filter(Boolean);
+    if (to.length) { try { await navigator.clipboard.writeText(to.join(', ')); } catch { } toast(to.length > 1 ? 'Адресите са копирани – избери пощата си и ги постави в „До“.' : 'Адресът ' + to[0] + ' е копиран – постави го в „До“.'); }
+    nat('share', { text: [q.get('subject'), q.get('body')].filter(Boolean).join('\n\n'), files: [] });
+  };
   A.reg = (id, k) => nat('reg', { id, k, plate: car(id).plate });
   A.vigOpen = id => nat('reg', { id, k: 'vignette', plate: car(id).plate });
   A.notif = () => nat('notif');
