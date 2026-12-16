@@ -1,8 +1,7 @@
 'use strict';
 /* ---- добавяне само по номер и справки ---- */
 const REG = {
-  // Globi показва данните на ИААА без код от картинка; официалният сайт остава като резервен.
-  inspection: { name: 'Технически преглед', who: 'Globi.bg (данни от ИААА)', url: 'https://globi.bg/tools/annual-technical-inspection', how: 'Натисни „Провери ГТП“.', alt: LINKS.inspection[1] },
+  inspection: { name: 'Технически преглед', who: 'ИА „Автомобилна администрация“', url: LINKS.inspection[1], how: 'Въведи кода от картинката и натисни „Провери“.' },
   go: { name: 'Гражданска отговорност', who: 'Гаранционен фонд', url: LINKS.go[1], how: 'Натисни „Натисни за проверка“ и после „Провери“.' },
   vignette: { name: 'Винетка', who: 'BGToll', url: 'https://check.bgtoll.bg/#/', how: 'Натисни „Проверка“.' }
 };
